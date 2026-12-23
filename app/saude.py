@@ -13,7 +13,7 @@ from .leads import _dt, _iso
 log = logging.getLogger("agente")
 
 REPESCA_HORAS = 2
-REPESCA_MAX_HORAS = 15 * 24   # agente ou banco parado muito tempo: volta até aqui
+REPESCA_MAX_HORAS = 30 * 24   # agente ou banco parado muito tempo: volta até aqui
 SILENCIO_HORAS = 4            # nenhuma mensagem em nenhum grupo, em horário de loja
 _INICIO = datas.agora()
 _estado = {"conexao_ruim": 0, "banco_ruim": 0, "repesca_em": 0.0, "grupos_ruins": {}, "atrasos": 0}
@@ -158,7 +158,7 @@ def checar_banco() -> None:
         if banco_sem_pagamento(e):
             _abrir("banco", "⚠️ O banco do agente (Supabase) está BLOQUEADO por limite do plano ou pagamento. Não estou "
                             "registrando nada dos grupos nem consigo responder perguntas. Resolva em supabase.com/dashboard, "
-                            "em Billing/Usage. Quando voltar, recupero as mensagens paradas (até 15 dias).", repetir_h=12)
+                            "em Billing/Usage. Quando voltar, recupero as mensagens paradas (até 30 dias).", repetir_h=12)
         elif _estado["banco_ruim"] >= 2:
             _abrir("banco", f"⚠️ O banco do agente (Supabase) não está respondendo ({type(e).__name__}). Não estou "
                             "registrando nada dos grupos nem consigo responder perguntas.")

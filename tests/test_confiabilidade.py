@@ -328,7 +328,7 @@ def test_repescagem_volta_ate_a_ultima_leitura(monkeypatch):
     monkeypatch.setattr(saude.flags, "valor", lambda n: str(time.time() - 10 * 3600))
     assert 10 < saude._janela_repesca() < 11
     monkeypatch.setattr(saude.flags, "valor", lambda n: "1")
-    assert saude._janela_repesca() == 15 * 24
+    assert saude._janela_repesca() == 30 * 24
     # sem marco gravado (banco já estava parado): volta até a última mensagem guardada
     monkeypatch.setattr(saude.flags, "valor", lambda n: None)
     monkeypatch.setattr(saude, "db", Banco(mensagens=[{"em": (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()}]))

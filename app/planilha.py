@@ -14,6 +14,9 @@ from .config import settings
 log = logging.getLogger("agente")
 
 
+_ultima: dict = {"marca": None, "versao": -1}
+
+
 def _re_abas() -> re.Pattern:
     """Abas de mês do ano atual e do próximo (ex: Maio26, Janeiro27).
     Dinâmico — antes era fixo em '26' e zeraria a base ao virar o ano."""
@@ -174,13 +177,17 @@ def sincronizar() -> dict:
         log.warning("sync planilha: 0 registros lidos das abas %s — não espelho exclusão", abas)
         return {"abas": abas, "sincronizados": 0, "removidos": 0, "abortado": "sem_registros"}
 
+    # nada mudou na planilha nem no banco desde a última vez: não regrava tudo
+    marca = hash(repr(registros))
+    if _ultima["marca"] == marca and _ultima["versao"] == db.versao("agendamentos"):
+        return {"abas": abas, "sincronizados": len(registros), "removidos": 0}
     db.upsert("agendamentos", registros, "ref_externa")
 
     # espelha exclusões/edições: remove da base os da planilha que não estão mais nela
-    existentes = db.select_all("agendamentos", {"select": "ref_externa", "origem": "eq.planilha"})
-    remover = [e["ref_externa"] for e in existentes if e["ref_externa"] and e["ref_externa"] not in vistos]
+    remover = [ref for ref in compareceu_atual if ref not in vistos]
     for i in range(0, len(remover), 100):
         lote = remover[i:i + 100]
         db.delete("agendamentos", {"origem": "eq.planilha", "ref_externa": f"in.({','.join(lote)})"})
+    _ultima.update(marca=marca, versao=db.versao("agendamentos"))
 
     return {"abas": abas, "sincronizados": len(registros), "removidos": len(remover)}
