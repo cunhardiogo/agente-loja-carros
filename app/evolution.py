@@ -2,6 +2,7 @@ import logging
 
 import httpx
 
+from . import leitura
 from .config import settings
 
 log = logging.getLogger("agente")
@@ -9,6 +10,8 @@ _base = settings.evolution_url.rstrip("/")
 
 
 def _send(instance: str, apikey: str, numero: str, texto: str) -> dict:
+    if not settings.meu_numero or numero != settings.meu_numero:  # ao dono pode: respostas e avisos de saúde
+        leitura.exigir_escrita("mensagem de WhatsApp")
     with httpx.Client(
         base_url=_base,
         headers={"apikey": apikey, "Content-Type": "application/json"},
@@ -86,6 +89,7 @@ def descricao_grupo(jid: str) -> str:
 
 def alterar_descricao_grupo(jid: str, texto: str) -> None:
     """Troca a descrição do grupo pelo coletor (o número do dono é admin)."""
+    leitura.exigir_escrita("descrição do grupo")
     with httpx.Client(base_url=_base, headers={"apikey": settings.evolution_apikey, "Content-Type": "application/json"},
                       verify=settings.verify_ssl, timeout=30) as c:
         r = c.post(f"/group/updateGroupDescription/{settings.evolution_instance}", params={"groupJid": jid},

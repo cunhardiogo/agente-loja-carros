@@ -9,7 +9,7 @@ import re
 
 import httpx
 
-from . import datas, db
+from . import datas, db, leitura
 from .config import settings
 
 log = logging.getLogger("agente")
@@ -236,7 +236,7 @@ def _gravar_snaps(tabela: str, rows: list[dict], valores: list[list[str]], cabec
 
 def _cliente() -> httpx.Client:
     return httpx.Client(base_url=_API, headers={"Authorization": f"Bearer {_token()}"},
-                        verify=settings.verify_ssl, timeout=60)
+                        verify=settings.verify_ssl, timeout=60, event_hooks={"request": [leitura.so_get]})
 
 
 def _visiveis() -> list[dict]:

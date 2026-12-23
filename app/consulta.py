@@ -1356,7 +1356,10 @@ def _compactar_memoria(numero: str) -> None:
 
 
 def _ferramentas(papel: str) -> list[dict]:
-    return TOOLS if papel == "dono" else [t for t in TOOLS if t["function"]["name"] not in SO_DONO]
+    tools = TOOLS
+    if settings.somente_leitura:  # fica só o que consulta
+        tools = [t for t in tools if not t["function"]["description"].startswith("AÇÃO")]
+    return tools if papel == "dono" else [t for t in tools if t["function"]["name"] not in SO_DONO]
 
 
 def _avisar_dono(nome_tool: str, args: dict, resultado: dict) -> None:

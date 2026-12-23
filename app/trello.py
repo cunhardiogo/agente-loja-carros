@@ -9,7 +9,7 @@ from datetime import datetime
 
 import httpx
 
-from . import datas, db
+from . import datas, db, leitura
 from .config import settings
 from .leads import _ascii
 
@@ -28,7 +28,7 @@ def configurado() -> bool:
 
 def _cliente() -> httpx.Client:
     return httpx.Client(base_url=_API, params={"key": settings.trello_key, "token": settings.trello_token},
-                        verify=settings.verify_ssl, timeout=30)
+                        verify=settings.verify_ssl, timeout=30, event_hooks={"request": [leitura.so_get]})
 
 
 def _placa(texto: str | None) -> str | None:

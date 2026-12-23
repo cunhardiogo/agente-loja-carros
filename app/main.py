@@ -71,10 +71,39 @@ def _tick() -> None:
         _tick_lock.release()
 
 
+def _checar_saude() -> None:
+    agora_t = _time.time()
+    for chave, intervalo, fn in (("conexao", 300, saude.checar_conexao), ("ia", 1800, saude.checar_ia),
+                                 ("repesca", 600, lambda: saude.repescar(_rotear_evento)), ("uso_ia", 300, uso_ia.gravar)):
+        if agora_t - _ult_saude[chave] > intervalo:
+            _ult_saude[chave] = agora_t
+            try:
+                fn()
+            except Exception:
+                log.exception("erro na checagem de saúde %s", chave)
+
+
+def _tick_leitura() -> None:
+    """Modo só leitura: recupera mensagens, confere a saúde e lê Trello e planilha. Nenhum envio, nenhuma escrita fora
+    do banco do agente."""
+    _reaper_eventos()
+    _checar_saude()
+    for ult, intervalo, fn in ((_ult_trello, 180, preparacao_grupo.sincronizar_trello), (_ult_planilha, 600, planilha.sincronizar)):
+        if _time.time() - ult["t"] > intervalo:
+            ult["t"] = _time.time()
+            try:
+                fn()
+            except Exception:
+                log.exception("erro lendo (modo só leitura)")
+
+
 def _tick_inner() -> None:
     if _time.time() - _ult_lembrete["t"] <= 55:
         return
     _ult_lembrete["t"] = _time.time()
+    if settings.somente_leitura:
+        _tick_leitura()
+        return
     if LEMBRETES_ATIVOS:
         _disparar_lembretes()
     _reaper_eventos()
@@ -105,15 +134,8 @@ def _tick_inner() -> None:
         except Exception:
             leads.sujo["v"] = vendas_grupo.sujo["v"] = entregas_grupo.sujo["v"] = True
             log.exception("erro escrevendo planilha de controle")
+    _checar_saude()
     agora_t = _time.time()
-    for chave, intervalo, fn in (("conexao", 300, saude.checar_conexao), ("ia", 1800, saude.checar_ia),
-                                 ("repesca", 600, lambda: saude.repescar(_rotear_evento)), ("uso_ia", 300, uso_ia.gravar)):
-        if agora_t - _ult_saude[chave] > intervalo:
-            _ult_saude[chave] = agora_t
-            try:
-                fn()
-            except Exception:
-                log.exception("erro na checagem de saúde %s", chave)
     try:
         ultimo = float(flags.valor("placas_autocerto_em") or 0)
         if agora_t - ultimo > PLACAS_INTERVALO:

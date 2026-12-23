@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     meta_token: str = ""
     meta_ad_account: str = ""  # ex: act_3259576197605298
 
+    # só leitura: não mexe em Trello, planilha nem WhatsApp dos outros (só responde ao dono). Ver app/leitura.py
+    somente_leitura: bool = True
+
     evolution_url: str = ""
     # Coletor: lê os grupos (diogo4895)
     evolution_instance: str = ""
