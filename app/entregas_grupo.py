@@ -69,7 +69,7 @@ def parse_lista(texto: str, ref=None) -> list[dict]:
     for b in blocos:
         if not (b.get("veiculo") or "").strip():
             continue
-        itens.append({"veiculo": b["veiculo"].strip(), "vendedor_nome": (b.get("vendedor") or "").strip() or None,
+        itens.append({"veiculo": b["veiculo"].strip(), "placa": placa_do_texto(b["veiculo"]) or placa_do_texto(b.get("obs")), "vendedor_nome": (b.get("vendedor") or "").strip() or None,
                       "data_texto": (b.get("data") or "").strip() or None,
                       "data_entrega": _data_entrega(b.get("data"), ref),
                       "horario": (b.get("horario") or "").strip() or None,
@@ -78,11 +78,25 @@ def parse_lista(texto: str, ref=None) -> list[dict]:
     return itens
 
 
+def placa_do_texto(texto: str | None) -> str | None:
+    from .trello import _placa
+    return _placa(texto)
+
+
+def _so_placa(p: str | None) -> str:
+    return re.sub(r"[^A-Z0-9]", "", (p or "").upper())
+
+
 def chave_carro(veiculo: str | None) -> str:
-    """Primeira palavra do carro: 'MT 03' → 'mt', 'Fit 18' → 'fit', 'Kwid 1.0 Zen 2025' → 'kwid'."""
+    """Primeira palavra do carro, sem a marca: 'MT 03' → 'mt', 'Toyota Corolla Cross' → 'corolla', 'Kwid 1.0' → 'kwid'."""
+    from .trello import _MARCAS
     toks = [t for t in re.split(r"[^a-z0-9]+", _ascii(veiculo)) if len(t) >= 2]
+    if len(toks) > 1 and toks[0] in _MARCAS:
+        toks = toks[1:]
     nome = [t for t in toks if not t.isdigit()]
-    return (nome or toks or [""])[0]  # "2008 2017": o modelo é o número
+    if toks and toks[0] in {"208", "2008", "308", "3008", "408"}:  # Peugeot: o modelo é o número
+        return toks[0]
+    return (nome or toks or [""])[0]
 
 
 # ===== processamento =====
@@ -98,7 +112,12 @@ def _abertas() -> list[dict]:
 
 
 def _casar(item: dict, abertas: list[dict], vend_id: str | None) -> dict | None:
-    chave = chave_carro(item["veiculo"])
+    chave, placa = chave_carro(item["veiculo"]), _so_placa(item.get("placa"))
+    if placa:  # a placa decide: igual é o carro, diferente é outro carro do mesmo modelo
+        iguais = [a for a in abertas if _so_placa(a.get("placa")) == placa]
+        if iguais:
+            return iguais[0]
+        abertas = [a for a in abertas if not a.get("placa")]
     mesmas = [a for a in abertas if chave and chave_carro(a.get("veiculo")) == chave]
     do_vendedor = [a for a in mesmas if vend_id and a.get("vendedor_id") == vend_id]
     if do_vendedor:
@@ -114,6 +133,12 @@ def _venda_do_item(item: dict, vend_id: str | None) -> dict | None:
     rows = db.select_all("vendas", {"select": "*", "removido": "eq.false",
                                     "status_venda": "in.(completa,aguardando_resumo)",
                                     "status_entrega": "neq.entregue", "order": "created_at.desc"})
+    placa = _so_placa(item.get("placa"))
+    if placa:
+        iguais = [v for v in rows if _so_placa(v.get("placa")) == placa]
+        if iguais:
+            return iguais[0]
+        rows = [v for v in rows if not v.get("placa")]
     cands = [v for v in rows if chave in _ascii(f"{v.get('modelo')} {v.get('versao')} {nome_carro(v)}")]
     if vend_id:  # vendedor conhecido: só a venda dele (o Yaris do Carlos não pode cair na venda do Yan)
         do_vendedor = [v for v in cands if v.get("vendedor_id") == vend_id]
@@ -159,6 +184,7 @@ def processar(data: dict, historico: bool = False) -> dict:
         existente = _casar(it, [a for a in abertas if a["id"] not in vistas], vend_id) or _reabrir(it, vend_id, em)
         if existente:
             vistas.add(existente["id"])
+            campos["placa"] = it.get("placa") or existente.get("placa")
             campos["vezes_na_lista"] = (existente.get("vezes_na_lista") or 0) + 1
             if (existente.get("data_entrega") != it["data_entrega"]) and existente.get("cobranca_status") == "proposta" \
                     and existente.get("cobranca_motivo") == "sem_data" and it["data_entrega"]:

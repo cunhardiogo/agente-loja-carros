@@ -1,4 +1,4 @@
-# Vigia externo: se a VPS inteira cair (o vigia de lá cai junto), este job falha e o GitHub manda e-mail ao dono.
+# Vigia externo: confere se o agente responde e se ele mesmo não acusa problema (IA, WhatsApp, webhook). Se a VPS inteira cair (o vigia de lá cai junto), este job falha e o GitHub manda e-mail ao dono.
 name: Vigia do agente
 on:
   schedule:
@@ -11,7 +11,9 @@ jobs:
       - name: Agente responde?
         run: |
           for i in 1 2 3; do
-            curl -sf -m 20 https://agente.agenteintel.com.br/health | grep -q '"ok":true' && exit 0
+            r=$(curl -sf -m 60 https://agente.agenteintel.com.br/health || true)
+            # sem "problemas" é a versão antiga do agente: basta responder
+            if echo "$r" | grep -q '"ok":true' && ! echo "$r" | grep -q '"problemas":\["'; then exit 0; fi
             sleep 60
           done
-          echo "Agente fora do ar há ~3 minutos" && exit 1
+          echo "Agente fora do ar ou com problema há ~3 minutos. Resposta: ${r:-nenhuma}" && exit 1

@@ -7,7 +7,7 @@ from datetime import timedelta
 from fastapi import BackgroundTasks, FastAPI, Header, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from . import (acoes, arquivo, sdrs_grupo, uso_ia, avaliacoes_grupo, flags, saude, recall_grupo, cobrancas, confirmacao, consulta, entregas_grupo, fotos_grupo, preparacao_grupo, trello, datas, db, evolution, ingest, leads, media, meta_ads, planilha, sheets,
+from . import (acoes, arquivo, sdrs_grupo, uso_ia, avaliacoes_grupo, flags, saude, fila, conferencia, recall_grupo, cobrancas, confirmacao, consulta, entregas_grupo, fotos_grupo, preparacao_grupo, trello, datas, db, evolution, ingest, leads, media, meta_ads, planilha, sheets,
                supervisor, vendas_grupo)
 from .config import settings
 
@@ -49,7 +49,7 @@ _ult_lembrete = {"t": 0.0}
 _ult_planilha = {"t": 0.0}
 _ult_controle = {"t": 0.0}
 _ult_trello = {"t": 0.0}
-_ult_saude = {"conexao": 0.0, "repesca": 0.0, "ia": 0.0, "uso_ia": 0.0}
+_ult_saude: dict[str, float] = {}
 PLACAS_INTERVALO = 2 * 24 * 3600  # cartões sem placa: procura no Autocerto a cada 2 dias
 _lojasb_ok = {"v": True}
 _tick_lock = threading.Lock()
@@ -73,9 +73,13 @@ def _tick() -> None:
 
 def _checar_saude() -> None:
     agora_t = _time.time()
-    for chave, intervalo, fn in (("conexao", 300, saude.checar_conexao), ("ia", 1800, saude.checar_ia),
-                                 ("repesca", 600, lambda: saude.repescar(_rotear_evento)), ("uso_ia", 300, uso_ia.gravar)):
-        if agora_t - _ult_saude[chave] > intervalo:
+    ia_ruim = uso_ia.situacao()["seguidas"] > 0  # com a IA falhando, confere de 5 em 5 min pra avisar e retomar logo
+    for chave, intervalo, fn in (("conexao", 300, saude.checar_conexao), ("ia", 300 if ia_ruim else 1800, saude.checar_ia),
+                                 ("repesca", 600, lambda: saude.repescar(_handle_event)),
+                                 ("webhook", 1800, saude.checar_webhook), ("silencio", 1800, saude.checar_silencio),
+                                 ("fila", 120, lambda: fila.tentar(_rotear_evento)),
+                                 ("desistencias", 1800, saude.avisar_desistencias), ("uso_ia", 300, uso_ia.gravar)):
+        if agora_t - _ult_saude.get(chave, 0.0) > intervalo:
             _ult_saude[chave] = agora_t
             try:
                 fn()
@@ -83,11 +87,36 @@ def _checar_saude() -> None:
                 log.exception("erro na checagem de saúde %s", chave)
 
 
+_ult_conferencia = {"t": 0.0, "falhas": 0}
+
+
+def _checar_conferencia() -> None:
+    """Uma vez por dia, no fim da tarde: compara as vendas registradas com o Trello e manda só pro dono."""
+    now = datas.agora()
+    if not "18:30" <= now.strftime("%H:%M") <= "20:59" or not flags.ativo("relatorio_conferencia") \
+            or _time.time() - _ult_conferencia["t"] < 600:
+        return
+    hoje = now.date().isoformat()
+    if not _reservar_envio("conferencia", hoje):
+        return
+    _ult_conferencia["t"] = _time.time()
+    try:
+        evolution.enviar_texto(settings.meu_numero, conferencia.texto())
+        _ult_conferencia["falhas"] = 0
+    except Exception:
+        log.exception("erro na conferência diária")
+        db.delete("relatorios_enviados", {"tipo": "eq.conferencia", "data": f"eq.{hoje}"})  # tenta de novo em 10 min
+        _ult_conferencia["falhas"] += 1
+        if _ult_conferencia["falhas"] == 3:
+            evolution.notificar_dono("⚠️ Não consegui fazer a conferência das vendas com o Trello hoje.")
+
+
 def _tick_leitura() -> None:
     """Modo só leitura: recupera mensagens, confere a saúde e lê Trello e planilha. Nenhum envio, nenhuma escrita fora
     do banco do agente."""
     _reaper_eventos()
     _checar_saude()
+    _checar_conferencia()
     for ult, intervalo, fn in ((_ult_trello, 180, preparacao_grupo.sincronizar_trello), (_ult_planilha, 600, planilha.sincronizar)):
         if _time.time() - ult["t"] > intervalo:
             ult["t"] = _time.time()
@@ -111,6 +140,7 @@ def _tick_inner() -> None:
         _radar()
         _checar_lojasb()
     _checar_relatorios()
+    _checar_conferencia()
     # (automação que o dono liga/desliga por mensagem, função) — ligar_vendas das avaliações roda sempre
     for flag, fn in (("cobranca_leads", leads.checar_prazos), ("cobranca_vendas", vendas_grupo.checar_prazos),
                      (None, lambda: avaliacoes_grupo.checar(avisar=flags.ativo("aviso_avaliacao"))),
@@ -186,6 +216,20 @@ def _start_bg() -> None:
                     "POST. Configure WEBHOOK_TOKEN e mande o header Authorization no webhook "
                     "do Evolution para fechar essa porta.")
     threading.Thread(target=_loop_agendador, daemon=True).start()
+    threading.Thread(target=_recuperar_antigas, daemon=True).start()
+
+
+def _recuperar_antigas() -> None:
+    """Fora do ciclo normal, porque pode demorar. Espera a primeira checagem da IA; se falhar, tenta em 1 h."""
+    _time.sleep(180)
+    while True:
+        try:
+            saude.recuperar_antigas(_rotear_evento)
+            if flags.valor("recuperacao_fila"):
+                return
+        except Exception:
+            log.exception("erro recuperando mensagens antigas")
+        _time.sleep(3600)
 
 
 def _checar_lojasb() -> None:
@@ -212,28 +256,35 @@ def _checar_lojasb() -> None:
     _lojasb_ok["v"] = ok
 
 
+_reaper_tent: dict[str, tuple[int, float]] = {}  # evento → (tentativas, próxima)
+
+
 def _reaper_eventos() -> int:
-    """Retoma eventos travados em 'processando' há >10min (app caiu no meio).
-    Tenta reprocessar uma vez; se falhar, marca 'erro' e avisa o dono."""
+    """Retoma eventos travados em 'processando' há >10min (app caiu no meio ou a IA falhou). Com a IA fora do ar espera;
+    falhando por outro motivo, tenta com intervalos crescentes e só então marca 'erro' e avisa o dono."""
+    if uso_ia.fora_do_ar():
+        return 0
     limite = (datas.agora() - timedelta(minutes=10)).isoformat()
     travados = db.select("eventos_brutos", {
         "select": "id,grupo_id,mensagem_original", "status": "eq.processando",
-        "created_at": f"lte.{limite}", "limit": "20"})
+        "created_at": f"lte.{limite}", "order": "created_at", "limit": "100"})
     n = 0
-    for ev in travados:
+    for ev in [e for e in travados if _reaper_tent.get(e["id"], (0, 0))[1] <= _time.time()][:20]:
         try:
             ingest.reprocessar(ev)
+            _reaper_tent.pop(ev["id"], None)
             n += 1
         except Exception:
             log.exception("reaper: falha reprocessando %s", ev.get("id"))
+            if uso_ia.fora_do_ar():
+                break
+            vezes = _reaper_tent.get(ev["id"], (0, 0))[0] + 1
+            if vezes < 4:
+                _reaper_tent[ev["id"]] = (vezes, _time.time() + fila.ESPERAS[vezes])
+                continue
+            _reaper_tent.pop(ev["id"], None)
             db.update("eventos_brutos", {"status": "erro"}, {"id": f"eq.{ev['id']}"})
-            try:
-                if RADAR_ATIVO:
-                    evolution.notificar_dono(
-                        "⚠️ Não consegui processar uma mensagem de grupo (marquei como erro). "
-                        f"Trecho: {(ev.get('mensagem_original') or '')[:200]}")
-            except Exception:
-                pass
+            fila.desistencias.append(f"\"{(ev.get('mensagem_original') or '')[:120]}\"")
     return n
 
 
@@ -379,7 +430,8 @@ def health():
         _tick()  # mesmo ciclo do loop interno (compartilham o throttle de 60s)
     except Exception:
         log.exception("erro no check periódico")
-    return {"ok": True, "agora": datas.agora().strftime("%Y-%m-%d %H:%M:%S %Z")}
+    # problemas: só o código (ia, whatsapp, webhook, grupos), porque o endereço é aberto
+    return {"ok": True, "agora": datas.agora().strftime("%Y-%m-%d %H:%M:%S %Z"), "problemas": saude.problemas()}
 
 
 @app.post("/webhook/evolution")
@@ -399,11 +451,7 @@ async def webhook(request: Request, background: BackgroundTasks):
 
 
 def _handle_event(body: dict) -> dict:
-    try:
-        return _rotear_evento(body)
-    except Exception as e:
-        log.exception("erro processando webhook")
-        return {"error": str(e)}
+    return fila.tratar(_rotear_evento, body)
 
 
 def _edicao_normalizada(body: dict) -> dict | None:
@@ -705,6 +753,15 @@ def api_resolver_alerta(titulo: str = "", token: str = "", authorization: str = 
     if not _autorizado(token, authorization):
         return JSONResponse({"erro": "não autorizado"}, status_code=401)
     return supervisor.resolver_alerta(titulo)
+
+
+@app.get("/entregas", response_class=HTMLResponse)
+def formulario_entregas():
+    """Monta a lista do grupo ENTREGAS com placa e data obrigatórias. Roda no celular do vendedor: não lê nem grava nada
+    aqui, por isso não pede senha."""
+    caminho = os.path.join(os.path.dirname(__file__), "static", "entregas.html")
+    with open(caminho, encoding="utf-8") as f:
+        return HTMLResponse(f.read())
 
 
 @app.get("/dashboard", response_class=HTMLResponse)

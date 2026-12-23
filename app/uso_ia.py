@@ -15,6 +15,55 @@ _lock = threading.Lock()
 _delta: dict = defaultdict(lambda: [0, 0, 0])
 
 
+# ===== saúde da IA: a última falha da thread (qual mensagem falhou) e as falhas seguidas do serviço =====
+_da_thread = threading.local()
+_servico = {"seguidas": 0, "motivo": None, "definitiva": False}
+
+
+def limpar_falha() -> None:
+    _da_thread.falha = None
+
+
+def falha() -> str | None:
+    return getattr(_da_thread, "falha", None)
+
+
+def motivo(e: Exception) -> tuple[str, bool] | None:
+    """(motivo em português, só volta se alguém agir). None = o serviço respondeu; o problema é daquela mensagem."""
+    status, texto = getattr(e, "status_code", None), str(e).lower()
+    if "insufficient_quota" in texto or "credit balance" in texto or "billing" in texto:
+        return "sem crédito", True
+    if status in (401, 403):
+        return "chave recusada (inválida, bloqueada ou trocada)", True
+    if status == 404:
+        return "modelo não encontrado", True
+    if status == 429:
+        return "limite de uso atingido", False
+    if (status or 0) >= 500 or "connection" in type(e).__name__.lower() or "timeout" in type(e).__name__.lower():
+        return "serviço fora do ar", False
+    return None
+
+
+def fora_do_ar() -> bool:
+    return _servico["definitiva"] or _servico["seguidas"] >= 3
+
+
+def situacao() -> dict:
+    return dict(_servico)
+
+
+def _anotar(e: Exception | None, texto: bool = True) -> None:
+    """texto=False: áudio, que vai pela OpenAI e não diz nada sobre a IA principal."""
+    if e is None:
+        if texto:
+            _servico.update(seguidas=0, motivo=None, definitiva=False)
+        return
+    _da_thread.falha = f"IA: {type(e).__name__}"
+    m = motivo(e)
+    if texto and m:
+        _servico.update(seguidas=_servico["seguidas"] + 1, motivo=m[0], definitiva=m[1])
+
+
 def _origem() -> str:
     f = inspect.currentframe()
     while f:
@@ -32,7 +81,12 @@ def medir(client) -> None:
     original = client.chat.completions.create
 
     def wrapper(*a, **k):
-        resp = original(*a, **k)
+        try:
+            resp = original(*a, **k)
+        except Exception as e:
+            _anotar(e)
+            raise
+        _anotar(None)
         try:
             u = getattr(resp, "usage", None)
             with _lock:
@@ -50,7 +104,11 @@ def medir(client) -> None:
     original_audio = client.audio.transcriptions.create
 
     def audio(*a, **k):
-        resp = original_audio(*a, **k)
+        try:
+            resp = original_audio(*a, **k)
+        except Exception as e:
+            _anotar(e, texto=False)
+            raise
         with _lock:
             _delta[(datas.hoje_iso(), _origem(), k.get("model") or "whisper-1")][0] += 1
         return resp
