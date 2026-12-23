@@ -160,7 +160,8 @@ def _vendedor(nome: str | None) -> dict | None:
     if not nome:
         return None
     n = _ascii(nome).split()[0] if _ascii(nome).split() else ""
-    for v in db.select("vendedores", {"select": "id,nome,apelidos,telefone", "ativo": "eq.true"}):
+    for v in db.select("vendedores", {"select": "id,nome,apelidos,telefone", "ativo": "eq.true",
+                                      "funcao": "in.(vendedor,sdr)"}):  # gerente e oficina não atendem lead
         nomes = [_ascii(v["nome"])] + [_ascii(a) for a in (v.get("apelidos") or [])]
         if n in nomes:
             return v

@@ -6,7 +6,7 @@
 -- ============================================================================
 
 -- ===== Tipos (enums) =====
-do $$ begin create type vendedor_funcao as enum ('vendedor','sdr','gerente'); exception when duplicate_object then null; end $$;
+do $$ begin create type vendedor_funcao as enum ('vendedor','sdr','gerente','oficina'); exception when duplicate_object then null; end $$;
 do $$ begin create type veiculo_status as enum ('a_anunciar','anunciado','reservado','vendido','entregue','inativo'); exception when duplicate_object then null; end $$;
 do $$ begin create type pagamento_status as enum ('pendente','parcial','pago'); exception when duplicate_object then null; end $$;
 do $$ begin create type entrega_status as enum ('pendente','entregue'); exception when duplicate_object then null; end $$;

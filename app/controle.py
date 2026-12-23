@@ -310,7 +310,7 @@ def enviar_mensagem(para: str, texto: str) -> dict:
     if len(num) >= 10:
         destino, nome = (num if num.startswith("55") else f"55{num}"), para
     else:
-        v = vendas_grupo.vendedor_por_nome(para)
+        v = vendas_grupo.vendedor_por_nome(para, vendas_grupo.equipe())
         if v and v.get("telefone"):
             destino, nome = v["telefone"], v["nome"]
         else:

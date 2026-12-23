@@ -199,8 +199,15 @@ def _modelo_do_aviso(texto: str) -> str | None:
 
 
 # ===== pessoas =====
-def _vendedores() -> list[dict]:
+def equipe() -> list[dict]:
+    """Todo mundo ativo (inclui gerente e oficina) — pra achar o telefone de quem vai receber mensagem."""
     return db.select("vendedores", {"select": "id,nome,apelidos,telefone,lid,funcao", "ativo": "eq.true"})
+
+
+def _vendedores() -> list[dict]:
+    # gerente e oficina não vendem: o nome deles num texto não pode virar dono da venda
+    return db.select("vendedores", {"select": "id,nome,apelidos,telefone,lid,funcao", "ativo": "eq.true",
+                                    "funcao": "in.(vendedor,sdr)"})
 
 
 def vendedor_por_nome(nome: str | None, vendedores: list[dict] | None = None) -> dict | None:
