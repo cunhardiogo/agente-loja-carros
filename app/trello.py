@@ -115,8 +115,8 @@ def nome_cartao(v: dict, vendedor: str | None) -> str:
     return f"{nome} - {vendedor}" if vendedor else nome
 
 
-def plano(c: httpx.Client) -> list[dict]:
-    """O que precisa mudar no quadro (sem aplicar)."""
+def plano(c: httpx.Client, so_vendas: set[str] | None = None) -> list[dict]:
+    """O que precisa mudar no quadro (sem aplicar). so_vendas: só as que o dono acabou de mudar."""
     from .sheets import DESDE
     listas = {l["id"]: _ascii(l["name"]).strip() for l in c.get(f"/boards/{settings.trello_board}/lists").json()}
     por_nome = {v: k for k, v in listas.items()}
@@ -137,6 +137,8 @@ def plano(c: httpx.Client) -> list[dict]:
     ocupados = {v["trello_card_id"] for v in vivas if v.get("trello_card_id")} | \
         {(v.get("placa") or "").replace("-", "").upper() for v in vivas if v.get("placa")}
     for v in vendas:
+        if so_vendas is not None and v["id"] not in so_vendas:
+            continue
         if v.get("revenda") or (v.get("data_venda") or (v.get("reservado_em") or "")[:10] or v["created_at"][:10]) < DESDE:
             continue
         card = next((cd for cd in cards if cd["id"] == v.get("trello_card_id")), None) or por_placa.get(
@@ -193,18 +195,20 @@ def plano(c: httpx.Client) -> list[dict]:
     return acoes
 
 
-def sincronizar(aplicar: bool = True) -> list[dict]:
+def sincronizar(aplicar: bool = True, so_vendas: set[str] | None = None) -> list[dict]:
     if not configurado():
         return []
     with _cliente() as c:
-        acoes = plano(c)
+        acoes = plano(c, so_vendas)
         if aplicar:
             for a in acoes:
                 if a.get("acao") == "perguntar":
                     _perguntar_cartao(a["venda"], {x["id"]: x["nome"] for x in db.select("vendedores", {"select": "id,nome"})})
                     continue
                 if a.get("acao") == "criar":
-                    card = c.post("/cards", params=a["criar"]).json()
+                    r = c.post("/cards", params=a["criar"])
+                    r.raise_for_status()
+                    card = r.json()
                     db.update("vendas", {"trello_card_id": card["id"]}, {"id": f"eq.{a['venda']['id']}"})
                     continue
                 if a.get("reabrir"):
@@ -227,8 +231,27 @@ def sincronizar(aplicar: bool = True) -> list[dict]:
                                   {"id": f"eq.{a['venda']['id']}"})
                 if a["venda"].get("trello_card_id") != a["card"]["id"]:
                     db.update("vendas", {"trello_card_id": a["card"]["id"]}, {"id": f"eq.{a['venda']['id']}"})
-            sincronizar_checklists(c)
+            sincronizar_checklists(c, so_vendas)
     return acoes
+
+
+def descrever(acoes: list[dict]) -> list[str]:
+    """O que foi feito no quadro, em uma frase por cartão."""
+    out = []
+    for a in acoes:
+        nome = (a.get("card") or a.get("criar") or {}).get("name", "")
+        if a.get("acao") == "criar":
+            out.append(f"criei o cartão {nome} em {a['para']}")
+        elif a.get("acao") == "perguntar":
+            out.append("não achei o cartão desse carro, me manda a placa")
+        elif a.get("entregue_no_trello"):
+            out.append(f"{nome} está no {FINALIZADO}, então a venda ficou como entregue")
+        elif a.get("mudar"):
+            m = a["mudar"]
+            feito = [x for x in (f"movi para {a['para']}" if "idList" in m else "", "mudei o nome" if "name" in m else "",
+                                 "mudei o prazo" if "due" in m else "") if x]
+            out.append(f"{m.get('name') or nome}: {', '.join(feito)}")
+    return out
 
 
 def _perguntar_cartao(v: dict, nomes: dict) -> None:
@@ -256,7 +279,7 @@ def itens_preparacao(obs: str | None) -> list[str]:
     return itens
 
 
-def sincronizar_checklists(c: httpx.Client) -> int:
+def sincronizar_checklists(c: httpx.Client, so_vendas: set[str] | None = None) -> int:
     """O 'o que fazer' de cada entrega aberta vira o checklist 'Preparação para entrega' no cartão do carro.
     Item novo na lista do grupo é acrescentado; o que a equipe já marcou no Trello fica."""
     entregas = db.select_all("entregas", {"select": "id,venda_id,observacao,trello_checklist_id,checklist_itens",
@@ -267,7 +290,7 @@ def sincronizar_checklists(c: httpx.Client) -> int:
     for e in entregas:
         card = cards.get(e["venda_id"])
         itens = itens_preparacao(e.get("observacao"))
-        if not card or not itens:
+        if not card or not itens or (so_vendas is not None and e["venda_id"] not in so_vendas):
             continue
         ja = e.get("checklist_itens") or []
         novos = [i for i in itens if i not in ja]

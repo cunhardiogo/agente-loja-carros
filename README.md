@@ -23,6 +23,11 @@ uvicorn app.main:app --reload
 Apontar a instância `diogo4895` para `https://agente.agenteintel.com.br/webhook/evolution`,
 eventos `MESSAGES_UPSERT` e `MESSAGES_EDITED`.
 
+## Quem pode alterar
+Com `SOMENTE_LEITURA=true` (padrão) o agente não altera nada por conta própria. O que o dono pede por mensagem ele faz:
+a liberação (`app/leitura.py`, `ordem_do_dono`) vale só durante aquela mensagem, e só depois de o Evolution confirmar que
+ela existe e veio do número do dono. Cartão das vendas alteradas é atualizado na hora; a planilha de controle não é escrita.
+
 ## Quando algo falha
 - Mensagem que não deu pra tratar vai pra fila (`app/fila.py`) e é tentada de novo em 5 min, 20 min, 1 h, 4 h e 12 h.
   Com a IA fora do ar a fila espera, sem gastar tentativas. Se desistir, avisa o dono.

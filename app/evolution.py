@@ -30,6 +30,15 @@ def _assistente() -> tuple[str, str]:
     return settings.evolution_instance, settings.evolution_apikey
 
 
+def mensagem_guardada(instance: str, apikey: str, message_id: str) -> dict | None:
+    """A mensagem como o servidor do WhatsApp guardou (o webhook aceita POST de qualquer um; isto não)."""
+    with httpx.Client(base_url=_base, headers={"apikey": apikey}, verify=settings.verify_ssl, timeout=20) as c:
+        r = c.post(f"/chat/findMessages/{instance}", json={"where": {"key": {"id": message_id}}, "limit": 1, "page": 1})
+        r.raise_for_status()
+        achadas = r.json()["messages"]["records"]
+    return next((m for m in achadas if (m.get("key") or {}).get("id") == message_id), None)
+
+
 def enviar_texto(numero: str, texto: str) -> dict:
     inst, key = _assistente()
     try:

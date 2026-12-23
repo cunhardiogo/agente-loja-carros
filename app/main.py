@@ -2,12 +2,13 @@ import hmac
 import logging
 import os
 
+from collections import deque
 from datetime import timedelta
 
 from fastapi import BackgroundTasks, FastAPI, Header, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from . import (acoes, arquivo, equipe, sdrs_grupo, uso_ia, avaliacoes_grupo, flags, saude, fila, conferencia, recall_grupo, cobrancas, confirmacao, consulta, entregas_grupo, fotos_grupo, preparacao_grupo, trello, datas, db, evolution, ingest, leads, media, meta_ads, planilha, sheets,
+from . import (acoes, arquivo, equipe, sdrs_grupo, uso_ia, avaliacoes_grupo, flags, saude, fila, conferencia, recall_grupo, cobrancas, confirmacao, consulta, entregas_grupo, fotos_grupo, preparacao_grupo, trello, datas, db, evolution, ingest, leads, leitura, media, meta_ads, planilha, sheets,
                supervisor, vendas_grupo)
 from .config import settings
 
@@ -112,10 +113,10 @@ def _checar_conferencia() -> None:
 
 
 def _tick_leitura() -> None:
-    """Modo só leitura: recupera mensagens, confere a saúde e lê Trello e planilha. Nenhum envio, nenhuma escrita fora
-    do banco do agente."""
+    """Modo só leitura: recupera mensagens, confere a saúde e lê Trello e planilha. Só fala com o dono; nenhuma
+    escrita fora do banco do agente."""
     _checar_saude()  # primeiro: com o banco fora, o resto falha e o aviso precisa sair mesmo assim
-    for fn in (_reaper_eventos, _checar_conferencia):
+    for fn in (_reaper_eventos, _checar_conferencia, _disparar_lembretes):  # lembrete: foi o dono que pediu, e só vai pra ele
         try:
             fn()
         except Exception:
@@ -574,7 +575,11 @@ def _rotear_evento(body: dict) -> dict:
             numero = (key.get("senderPn") or key.get("remoteJidAlt") or jid).split("@")[0]
         pelo_assistente = eh_assistente or not settings.evolution_assist_instance
         if settings.meu_numero and numero == settings.meu_numero and pelo_assistente:
-            return _consulta(texto, numero)
+            if message_id in _respondidas:  # o Evolution reenvia o webhook: a mesma ordem não pode valer duas vezes
+                return {"ignored": "duplicada", "message_id": message_id}
+            _respondidas.append(message_id)
+            autorizada = not settings.somente_leitura or _mensagem_confirmada(instancia, apikey, key, data, numero)
+            return _consulta(texto, numero, autorizada=autorizada)
         operacional = flags.operacionais().get(numero)
         if operacional and pelo_assistente:  # gerente com acesso operacional
             return _consulta(texto, numero, papel="operacional", nome=operacional)
@@ -608,7 +613,49 @@ def _ingerir(grupo: dict, message_id: str | None, remetente: str | None,
     return res
 
 
-def _consulta(pergunta: str, numero: str, papel: str = "dono", nome: str = "Diogo"):
+_respondidas: deque[str | None] = deque(maxlen=500)
+
+
+def _mensagem_confirmada(instancia: str, apikey: str, key: dict, data: dict, numero: str) -> bool:
+    """Ordem de alteração só vale se o servidor do WhatsApp confirmar que esta mensagem, com este conteúdo, veio do dono.
+    Sem isso, quem soubesse o endereço do webhook poderia mandar no agente."""
+    for espera in (0, 1, 3):  # o webhook pode chegar antes de a mensagem ser gravada
+        _time.sleep(espera)
+        try:
+            m = evolution.mensagem_guardada(instancia, apikey, key.get("id") or "")
+        except Exception:
+            log.exception("falha conferindo a mensagem do dono")
+            continue
+        if not m:
+            continue
+        k = m["key"]
+        numeros = {str(k.get(c) or "").split("@")[0].split(":")[0] for c in ("remoteJid", "remoteJidAlt", "senderPn")
+                   if str(k.get(c) or "").endswith("@s.whatsapp.net")}
+        return not k.get("fromMe") and numeros == {numero} \
+            and media.mesmo_conteudo(m.get("message") or {}, data.get("message") or {})
+    return False
+
+
+def _consulta(pergunta: str, numero: str, papel: str = "dono", nome: str = "Diogo", autorizada: bool = False):
+    if papel == "dono" and autorizada:
+        with leitura.ordem_do_dono() as ordem:
+            return _atender(pergunta, numero, papel, nome, ordem)
+    return _atender(pergunta, numero, papel, nome, None)
+
+
+def _levar_ao_trello(ordem) -> str:
+    """No modo só leitura não há sincronização de fundo: o cartão da venda que o dono mudou é atualizado na hora."""
+    if not (ordem and ordem.vendas and settings.somente_leitura and trello.configurado()):
+        return ""
+    try:
+        feitas = trello.descrever(trello.sincronizar(so_vendas=ordem.vendas))
+        return "\n\n📋 Trello: " + "; ".join(feitas) if feitas else ""
+    except Exception:
+        log.exception("falha levando a alteração do dono ao Trello")
+        return "\n\n⚠️ Registrei no sistema, mas o cartão do Trello não atualizou. Confere lá."
+
+
+def _atender(pergunta: str, numero: str, papel: str, nome: str, ordem):
     try:
         resposta = acoes.tentar_confirmar(pergunta, numero)
         if resposta is None and papel == "dono":  # aprovar cobrança é só do dono
@@ -618,6 +665,7 @@ def _consulta(pergunta: str, numero: str, papel: str = "dono", nome: str = "Diog
         if resposta is None:
             historico = consulta.carregar_historico(numero)
             resposta = consulta.responder(pergunta, historico, numero, papel=papel, nome=nome)
+        resposta += _levar_ao_trello(ordem)
     except Exception as e:
         log.exception("erro na consulta")
         resposta = ("Não consigo responder: o banco do agente (Supabase) está bloqueado por limite do plano ou pagamento. "

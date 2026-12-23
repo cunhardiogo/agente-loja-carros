@@ -63,10 +63,11 @@ def test_agendador_nao_chama_nada_que_escreve(monkeypatch):
         monkeypatch.setattr(alvo, nome, lambda *a, _n=nome, **k: chamou.append(_n))
     lidos = []
     monkeypatch.setattr(main, "_reaper_eventos", lambda: lidos.append("reaper"))
+    monkeypatch.setattr(main, "_disparar_lembretes", lambda: lidos.append("lembretes"))
     monkeypatch.setattr(main, "_checar_saude", lambda: lidos.append("saude"))
     monkeypatch.setattr(main.preparacao_grupo, "sincronizar_trello", lambda: lidos.append("trello"))
     monkeypatch.setattr(main.planilha, "sincronizar", lambda: lidos.append("planilha"))
     for u in (main._ult_lembrete, main._ult_trello, main._ult_planilha):
         monkeypatch.setitem(u, "t", 0.0)
     main._tick_inner()
-    assert chamou == [] and lidos == ["saude", "reaper", "trello", "planilha"]
+    assert chamou == [] and lidos == ["saude", "reaper", "lembretes", "trello", "planilha"]

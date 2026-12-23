@@ -2,7 +2,7 @@
 de automações, descrição do grupo de vendas e mensagem enviada pelo número dele. O que apaga ou manda
 mensagem fica pendente até o "ok" (acoes._pedir)."""
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from . import datas, db, trello
 from .acoes import _alterar, _bate, _criado, _lista, _marcar_sujo, _pedir, _unico
@@ -45,6 +45,14 @@ def criar_venda(vendedor: str, carro: str, ano: int | None = None, placa: str | 
     else:
         row["data_venda"] = d.isoformat()
     row["pendencias"] = vendas_grupo.pendencias_venda(row)
+    if row["placa"]:
+        desde = (d - timedelta(days=60)).isoformat()
+        ja = [x for x in db.select("vendas", {"select": "*", "placa": f"eq.{row['placa']}", "removido": "eq.false"})
+              if x.get("status_venda") != "desistiu" and (x.get("data_venda") or x.get("created_at") or "")[:10] >= desde]
+        if ja:
+            return {"erro": f"essa placa já tem venda lançada: {vendas_grupo._carro(ja[0])} "
+                            f"({vendas_grupo._nome_vendedor(ja[0]) if ja[0].get('vendedor_id') else '?'}, "
+                            f"{ja[0].get('data_venda')}). Para mudar, corrija a que existe"}
     v = db.insert("vendas", row)
     desc = " ".join(str(x) for x in ("reserva" if reserva else "venda", carro, ano or "", "—", vend["nome"]) if x != "")
     _criado("vendas", v, f"criar {desc}")
@@ -284,6 +292,9 @@ def automacoes() -> dict:
 
 def automacao(nome: str, ligar: bool) -> dict:
     from . import flags
+    from .config import settings
+    if settings.somente_leitura and ligar:
+        return {"erro": "as automações estão paradas: o agente só age quando o Diogo pede. Religar é na configuração do servidor"}
     palavras = [p for p in re.split(r"[\s_]+", _ascii(nome)) if len(p) >= 3]
     achados = [n for n, (_, d) in flags.AUTOMACOES.items()
                if _ascii(nome).replace(" ", "_") == n or (palavras and all(p in f"{n} {_ascii(d)}" for p in palavras))]
@@ -296,9 +307,12 @@ def automacao(nome: str, ligar: bool) -> dict:
 def descricao_vendas(acao: str = "ver", texto: str | None = None) -> dict:
     """ver | recado (texto fixo no fim da descrição) | limpar_recado."""
     from . import flags, vendas_grupo
-    if acao in ("recado", "limpar_recado"):
-        flags.definir("descricao_vendas_texto", valor=(texto or "") if acao == "recado" else "")
-        vendas_grupo.atualizar_descricao(forcar=True)
+    if acao in ("recado", "limpar_recado"):  # troca a descrição inteira do grupo pelo ranking do sistema: pede ok
+        novo = (texto or "") if acao == "recado" else ""
+        return {**_pedir("descricao_vendas", {"texto": novo},
+                         "trocar a descrição do grupo de vendas pelo ranking do sistema, "
+                         + (f"com o recado: {novo}" if novo else "sem recado")),
+                "ranking_que_vai_aparecer": vendas_grupo.texto_ranking()}
     return {"descricao": vendas_grupo.texto_ranking(), "atualiza_sozinha": flags.ativo("descricao_vendas")}
 
 

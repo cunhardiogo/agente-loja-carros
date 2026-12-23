@@ -3,7 +3,7 @@ import re
 import logging
 from datetime import datetime, timedelta
 
-from . import datas, db, llm
+from . import datas, db, leitura, llm
 from .config import settings
 from .ingest import resolver_pessoa
 
@@ -459,7 +459,8 @@ def aplicar_entregue(ids: list[str], entregue: bool) -> None:
     for vid in ids:
         r = db.select("vendas", {"select": "*", "id": f"eq.{vid}"})[0]
         if entregue:
-            upd = {"status_entrega": "entregue", "data_entrega_real": datas.hoje_iso()}
+            upd = {"status_entrega": "entregue", "data_entrega_real": datas.hoje_iso(),
+                   "finalizado_pelo_agente_em": None}  # senão o Trello desfaz a baixa de carro que já tinha voltado
             db.update("entregas", {"status": "entregue", "entregue_em": datas.agora().isoformat()},
                       {"venda_id": f"eq.{vid}", "status": "eq.agendada"})
         else:
@@ -1359,7 +1360,7 @@ def _compactar_memoria(numero: str) -> None:
 
 def _ferramentas(papel: str) -> list[dict]:
     tools = TOOLS
-    if settings.somente_leitura:  # fica só o que consulta
+    if leitura.bloqueado():  # fica só o que consulta
         tools = [t for t in tools if not t["function"]["description"].startswith("AÇÃO")]
     return tools if papel == "dono" else [t for t in tools if t["function"]["name"] not in SO_DONO]
 
@@ -1373,6 +1374,19 @@ def _avisar_dono(nome_tool: str, args: dict, resultado: dict) -> None:
                                f"{json.dumps(args, ensure_ascii=False)}\n→ {json.dumps(resultado, ensure_ascii=False, default=str)[:600]}")
     except Exception:
         log.exception("falha avisando o dono")
+
+
+_AVISO_ORDEM = """
+
+ALTERAÇÕES: sozinho você não altera nada, mas esta mensagem é do Diogo e o que ele PEDIR você faz, com as ferramentas de ação. Respostas antigas suas dizendo que não pode alterar não valem mais.
+- Faça só o que ele pediu. Pergunta, comentário ou lista colada sem pedido não é ordem: responda e pergunte se é pra lançar.
+- Vários itens: chame as ferramentas de todos na mesma vez; um "ok" confirma todos.
+- Antes de lançar uma venda, veja se ela já existe; se existir, corrija a que existe.
+- Só diga que fez o que a ferramenta devolveu com ok. Se der erro, diga qual item não foi.
+- O cartão do Trello das vendas alteradas é atualizado logo depois da sua resposta: não diga que já mudou. A planilha de controle NÃO é atualizada."""
+_AVISO_BLOQUEADO = """
+
+ALTERAÇÕES BLOQUEADAS nesta mensagem: você só consulta. Se pedirem mudança, diga que não alterou nada e que só o Diogo pode pedir; se for ele, diga que não deu pra confirmar no WhatsApp que a mensagem é dele e peça pra mandar de novo."""
 
 
 def responder(pergunta: str, historico: list | None = None, numero: str | None = None,
@@ -1390,13 +1404,15 @@ def responder(pergunta: str, historico: list | None = None, numero: str | None =
                     f"registros, desfazer, ligar/desligar automações, mudar a descrição do grupo, mandar mensagem pelo "
                     f"número do Diogo, nem mexer em metas, notas e lembretes do Diogo — se pedir, diga que só o Diogo pode. "
                     f"Toda alteração dele é avisada ao Diogo.")
+    if settings.somente_leitura:
+        sistema += _AVISO_BLOQUEADO if leitura.bloqueado() else _AVISO_ORDEM
     resumo = carregar_resumo(numero) if numero else ""
     if resumo:
         sistema += f"\n\nRESUMO DA CONVERSA ATÉ AQUI:\n{resumo}"
     messages = [{"role": "system", "content": sistema}]
     messages += historico or []
     messages.append({"role": "user", "content": pergunta})
-    for _ in range(5):
+    for _ in range(10):  # pedido com vários carros passa de 5 rodadas
         resp = _client.chat.completions.create(
             model=settings.modelo_consulta, messages=messages, tools=ferramentas,
             tool_choice="auto", temperature=0,
@@ -1421,4 +1437,4 @@ def responder(pergunta: str, historico: list | None = None, numero: str | None =
                 resultado = {"erro": str(e)}
             messages.append({"role": "tool", "tool_call_id": tc.id,
                              "content": json.dumps(resultado, default=str, ensure_ascii=False)})
-    return "Consulta ficou complexa demais. Tenta reformular?"
+    return "Ficou grande demais e parei no meio: parte pode já ter sido feita. Me pergunta 'o que você mudou' antes de pedir de novo."

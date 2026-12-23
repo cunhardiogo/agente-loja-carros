@@ -213,12 +213,17 @@ def criar_cartao(nome: str, lista: str = "estoque") -> dict:
 
 # ===== confirmação =====
 def _pedir(tipo: str, params: dict, descricao: str) -> dict:
+    from . import leitura
     from .consulta import _ctx as ctx
-    for velha in db.select("acoes_pendentes", {"select": "id,numero", "status": "eq.pendente"}):  # uma por pessoa
+    ordem = leitura.ordem()
+    for velha in db.select("acoes_pendentes", {"select": "id,numero", "status": "eq.pendente"}):  # um pedido por pessoa
+        if ordem and velha["id"] in ordem.pedidas:
+            continue  # mesmo pedido, vários itens: um "ok" vale pra todos
         if (velha.get("numero") or settings.meu_numero) == (ctx.get("numero") or settings.meu_numero):
             db.update("acoes_pendentes", {"status": "cancelada"}, {"id": f"eq.{velha['id']}"})
-    from .consulta import _ctx
-    db.insert("acoes_pendentes", {"tipo": tipo, "params": params, "descricao": descricao, "numero": _ctx.get("numero")})
+    nova = db.insert("acoes_pendentes", {"tipo": tipo, "params": params, "descricao": descricao, "numero": ctx.get("numero")})
+    if ordem:
+        ordem.pedidas.append((nova or {}).get("id"))
     return {"precisa_confirmar": True, "acao": descricao,
             "instrucao": "Peça ao dono para responder 'ok' para confirmar ou 'não' para cancelar."}
 
@@ -230,16 +235,21 @@ def tentar_confirmar(texto: str, numero: str | None = None) -> str | None:
     desde = _iso(datetime.now(timezone.utc) - timedelta(minutes=30))
     pend = [p for p in db.select("acoes_pendentes", {"select": "*", "status": "eq.pendente", "created_at": f"gte.{desde}",
                                                      "order": "created_at.desc", "limit": "10"})
-            if (p.get("numero") or settings.meu_numero) == numero][:1]
+            if (p.get("numero") or settings.meu_numero) == numero]
     if not pend:
         return None
     r = _ascii(texto).strip(" .!")
-    a = pend[0]
+    pend.reverse()  # na ordem em que foram pedidas
     if r in _NAO:
-        db.update("acoes_pendentes", {"status": "cancelada"}, {"id": f"eq.{a['id']}"})
-        return f"Ok, não fiz: {a['descricao']}."
+        for a in pend:
+            db.update("acoes_pendentes", {"status": "cancelada"}, {"id": f"eq.{a['id']}"})
+        return f"Ok, não fiz: {'; '.join(a['descricao'] for a in pend)}."
     if r not in _SIM:
         return None
+    return "\n".join(_confirmar(a, numero) for a in pend)
+
+
+def _confirmar(a: dict, numero: str) -> str:
     try:
         _executar(a)
     except Exception as e:
@@ -273,6 +283,11 @@ def _executar(a: dict) -> None:
         from .controle import executar_apagar
         executar_apagar(p)
         return
+    if a["tipo"] == "descricao_vendas":
+        from . import flags, vendas_grupo
+        flags.definir("descricao_vendas_texto", valor=p["texto"])
+        vendas_grupo.atualizar_descricao(forcar=True)
+        return
     if a["tipo"] == "enviar_mensagem":
         from . import evolution
         evolution.enviar_por_coletor(p["destino"], p["texto"])
@@ -292,9 +307,25 @@ def _autor() -> str:
     return _ctx.get("nome") or "Diogo"
 
 
+_MEXE_NO_CARTAO = {"status_venda", "status_entrega", "vendedor_id", "data_entrega_prevista", "criado"}
+
+
+def _anotar_venda(tabela: str, row: dict, campos) -> None:
+    """Venda que o dono mudou agora: o cartão dela acompanha (main._levar_ao_trello)."""
+    from . import leitura
+    ordem = leitura.ordem()
+    if not ordem:
+        return
+    if tabela == "vendas" and _MEXE_NO_CARTAO & set(campos):
+        ordem.vendas.add(row["id"])
+    elif tabela == "entregas" and row.get("venda_id"):
+        ordem.vendas.add(row["venda_id"])
+
+
 def _alterar(tabela: str, row: dict, upd: dict, descricao: str) -> None:
     """Atualiza guardando o valor anterior dos campos, pra 'desfaz' voltar."""
     db.update(tabela, upd, {"id": f"eq.{row['id']}"})
+    _anotar_venda(tabela, row, upd)
     try:
         db.insert("acoes_log", {"tabela": tabela, "registro_id": str(row["id"]), "descricao": descricao,
                                 "antes": {k: row.get(k) for k in upd}, "depois": upd, "autor": _autor()})
@@ -303,6 +334,7 @@ def _alterar(tabela: str, row: dict, upd: dict, descricao: str) -> None:
 
 
 def _criado(tabela: str, row: dict, descricao: str) -> None:
+    _anotar_venda(tabela, row, {"criado"})
     try:
         db.insert("acoes_log", {"tabela": tabela, "registro_id": str(row["id"]), "descricao": descricao,
                                 "antes": None, "depois": {"criado": True}, "autor": _autor()})

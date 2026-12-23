@@ -47,3 +47,20 @@ def conteudo_texto(instancia: str, apikey: str, data: dict) -> str | None:
         return conteudo or None
 
     return None
+
+
+_CONTEUDO = ("conversation", "extendedTextMessage", "imageMessage", "audioMessage", "documentMessage", "videoMessage")
+
+
+def mesmo_conteudo(guardada: dict, recebida: dict) -> bool:
+    """O que chegou no webhook é o que o WhatsApp guardou? Texto compara o texto; mídia, a identificação do arquivo."""
+    def marcas(m: dict) -> list:
+        out = []
+        for c in _CONTEUDO:
+            v = m.get(c)
+            if isinstance(v, str):
+                out.append(("texto", v))
+            elif isinstance(v, dict):
+                out.append(("texto", v["text"]) if "text" in v else (c, v.get("caption") or "", v.get("directPath") or v.get("url")))
+        return out
+    return bool(marcas(guardada)) and marcas(guardada) == marcas(recebida)
