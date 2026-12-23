@@ -28,6 +28,7 @@ eventos `MESSAGES_UPSERT` e `MESSAGES_EDITED`.
   Com a IA fora do ar a fila espera, sem gastar tentativas. Se desistir, avisa o dono.
 - `app/saude.py` avisa o dono quando o banco, a IA, o WhatsApp, o webhook ou a leitura de um grupo para, e quando volta.
 - `app/conferencia.py` compara vendas e entregas com o Trello todo dia às 18h30 e manda só as diferenças ao dono.
+- `app/equipe.py` grava o WhatsApp de quem já está cadastrado (`vendedores`) na primeira mensagem da pessoa no grupo da função dela, e avisa o dono.
 - O vigia do GitHub (`.github/workflows/vigia.yml`) falha, e manda e-mail, se o `/health` não responde ou traz problema.
 
 ## Fluxo de ingestão
