@@ -3,20 +3,12 @@ import re
 import logging
 from datetime import datetime, timedelta
 
-import httpx
-from openai import OpenAI
-
-from . import datas, db, uso_ia
+from . import datas, db, llm
 from .config import settings
 from .ingest import resolver_pessoa
 
 log = logging.getLogger("agente")
-_http = httpx.Client(verify=settings.verify_ssl, timeout=60)
-_kwargs = {"api_key": settings.openai_api_key, "http_client": _http}
-if settings.openai_base_url:  # LLM plugável: endpoint compatível-OpenAI
-    _kwargs["base_url"] = settings.openai_base_url
-_client = OpenAI(**_kwargs) if settings.openai_api_key else None
-uso_ia.medir(_client)
+_client = llm._client  # mesmo cliente (e mesmo medidor de uso) da extração
 
 _ctx = {"numero": None, "papel": "dono", "nome": "Diogo"}  # quem está conversando
 
@@ -1349,7 +1341,7 @@ def _compactar_memoria(numero: str) -> None:
     prev = carregar_resumo(numero)
     texto = "\n".join(f"{m['papel']}: {_trunc(m['conteudo'])}" for m in antigas)
     resp = _client.chat.completions.create(
-        model=settings.openai_model_consulta, temperature=0,
+        model=settings.modelo_consulta, temperature=0,
         messages=[{"role": "system", "content": "Resuma de forma compacta o contexto desta conversa entre o "
                    "dono da loja e o assistente, preservando fatos, números, decisões e pendências citadas. "
                    "Máximo 1200 caracteres."},
@@ -1381,7 +1373,7 @@ def _avisar_dono(nome_tool: str, args: dict, resultado: dict) -> None:
 def responder(pergunta: str, historico: list | None = None, numero: str | None = None,
               papel: str = "dono", nome: str = "Diogo") -> str:
     if _client is None:
-        return "IA não configurada (falta OPENAI_API_KEY)."
+        return "IA não configurada (falta ANTHROPIC_API_KEY ou OPENAI_API_KEY)."
     _ctx.update({"numero": numero, "papel": papel, "nome": nome})
     ferramentas = _ferramentas(papel)
     permitidas = {t["function"]["name"] for t in ferramentas}
@@ -1401,7 +1393,7 @@ def responder(pergunta: str, historico: list | None = None, numero: str | None =
     messages.append({"role": "user", "content": pergunta})
     for _ in range(5):
         resp = _client.chat.completions.create(
-            model=settings.openai_model_consulta, messages=messages, tools=ferramentas,
+            model=settings.modelo_consulta, messages=messages, tools=ferramentas,
             tool_choice="auto", temperature=0,
         )
         msg = resp.choices[0].message

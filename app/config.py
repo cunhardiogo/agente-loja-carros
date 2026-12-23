@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     openai_model_consulta: str = "gpt-4.1"
     # LLM plugável: base_url compatível-OpenAI (OpenRouter/Together/local etc.). Vazio = OpenAI padrão.
     openai_base_url: str = ""
+    # Claude no lugar da OpenAI: basta preencher a chave (vazia = OpenAI). Áudio continua no Whisper/OpenAI.
+    anthropic_api_key: str = ""
+    claude_model_extracao: str = "claude-haiku-5-5"
+    claude_model_consulta: str = "claude-opus-5-6"
 
     # Meta Ads (cruzamento gasto/leads x vendas do canal Tráfego)
     meta_token: str = ""
@@ -55,6 +59,18 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     google_refresh_token: str = ""
     controle_sheet_id: str = ""
+
+    @property
+    def usa_claude(self) -> bool:
+        return bool(self.anthropic_api_key)
+
+    @property
+    def modelo_extracao(self) -> str:
+        return self.claude_model_extracao if self.usa_claude else self.openai_model_extracao
+
+    @property
+    def modelo_consulta(self) -> str:
+        return self.claude_model_consulta if self.usa_claude else self.openai_model_consulta
 
 
 settings = Settings()

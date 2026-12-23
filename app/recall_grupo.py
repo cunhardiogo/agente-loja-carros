@@ -63,7 +63,7 @@ def extrair(texto: str, citada: str | None, abertos: list[dict], anteriores: str
     if anteriores:
         conteudo = f"[mensagens anteriores no grupo]\n{anteriores}\n[mensagem atual]\n{conteudo}"
     resp = llm._client.chat.completions.create(
-        model=settings.openai_model_extracao, temperature=0, response_format={"type": "json_object"},
+        model=settings.modelo_extracao, temperature=0, response_format={"type": "json_object"},
         messages=[{"role": "system", "content": PROMPT.format(hoje=datas.hoje_iso(), abertos=lista)},
                   {"role": "user", "content": conteudo}])
     return json.loads(resp.choices[0].message.content or "{}")

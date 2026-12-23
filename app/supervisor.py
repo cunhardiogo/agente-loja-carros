@@ -431,7 +431,7 @@ def gerar_insight(periodo: str) -> str:
     try:
         metr = _metricas_insight(periodo)
         resp = consulta._client.chat.completions.create(
-            model=settings.openai_model_consulta, temperature=0.3,
+            model=settings.modelo_consulta, temperature=0.3,
             messages=[{"role": "system", "content":
                        "Você é o analista de uma loja de carros. A partir dos números, escreva uma análise "
                        "MUITO curta (3 a 5 linhas, tom direto de WhatsApp) com: como foi o desempenho, o "

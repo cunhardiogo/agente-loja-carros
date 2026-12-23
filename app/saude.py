@@ -80,16 +80,17 @@ def checar_conexao() -> None:
 
 
 def checar_ia() -> None:
-    """Crédito da OpenAI acabou = o agente para de ler formulário, foto, comprovante e de responder."""
+    """Crédito da IA acabou = o agente para de ler formulário, foto, comprovante e de responder."""
     try:
-        llm._client.chat.completions.create(model=settings.openai_model_extracao, max_tokens=1,
+        llm._client.chat.completions.create(model=settings.modelo_extracao, max_tokens=1,
                                             messages=[{"role": "user", "content": "ok"}])
         _estado["ia_avisada"] = 0.0
     except Exception as e:
         texto = str(e)
         if ("insufficient_quota" in texto or "credit" in texto) and time.time() - _estado["ia_avisada"] > 6 * 3600:
-            _avisar("⚠️ A OpenAI está SEM CRÉDITO — o agente não consegue ler formulários, fotos e comprovantes "
-                    "nem responder perguntas. Recarregue em platform.openai.com/settings/organization/billing.")
+            _avisar(f"⚠️ {'O Claude' if settings.usa_claude else 'A OpenAI'} está SEM CRÉDITO — o agente não consegue ler formulários, fotos e comprovantes "
+                    "nem responder perguntas. Recarregue em " + ("platform.claude.com (Billing)." if settings.usa_claude
+                                                            else "platform.openai.com/settings/organization/billing."))
             _estado["ia_avisada"] = time.time()
 
 

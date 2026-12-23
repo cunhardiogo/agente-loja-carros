@@ -9,7 +9,8 @@ from . import datas, db
 
 log = logging.getLogger("agente")
 
-PRECO = {"gpt-4.1": (2.0, 8.0), "gpt-4.1-mini": (0.4, 1.6), "gpt-4.1-nano": (0.1, 0.4)}  # US$ por 1M tokens
+PRECO = {"gpt-4.1": (2.0, 8.0), "gpt-4.1-mini": (0.4, 1.6), "gpt-4.1-nano": (0.1, 0.4),
+         "claude-haiku-5-5": (0.1, 0.5), "claude-opus-5-6": (4.0, 20.0)}  # US$ por 1M tokens
 _lock = threading.Lock()
 _delta: dict = defaultdict(lambda: [0, 0, 0])
 
@@ -44,6 +45,8 @@ def medir(client) -> None:
         return resp
 
     client.chat.completions.create = wrapper
+    if not hasattr(client, "audio"):
+        return
     original_audio = client.audio.transcriptions.create
 
     def audio(*a, **k):

@@ -26,7 +26,7 @@ def plano() -> list[tuple]:
     for i in range(0, len(cards), 40):
         lote = cards[i:i + 40]
         resp = llm._client.chat.completions.create(
-            model=settings.openai_model_consulta, temperature=0, response_format={"type": "json_object"},
+            model=settings.modelo_consulta, temperature=0, response_format={"type": "json_object"},
             messages=[{"role": "system", "content": PROMPT},
                       {"role": "user", "content": json.dumps([cd["name"] for cd in lote], ensure_ascii=False)}])
         nomes = json.loads(resp.choices[0].message.content)["nomes"]

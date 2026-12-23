@@ -1,4 +1,5 @@
 import io
+import json
 
 import httpx
 from openai import OpenAI
@@ -11,8 +12,14 @@ _http = httpx.Client(verify=settings.verify_ssl, timeout=60)
 _kwargs = {"api_key": settings.openai_api_key, "http_client": _http}
 if settings.openai_base_url:  # LLM plugável: endpoint compatível-OpenAI
     _kwargs["base_url"] = settings.openai_base_url
-_client = OpenAI(**_kwargs) if settings.openai_api_key else None
-uso_ia.medir(_client)
+_openai = OpenAI(**_kwargs) if settings.openai_api_key else None
+uso_ia.medir(_openai)
+if settings.usa_claude:
+    from .ia_claude import ClienteClaude
+    _client = ClienteClaude(settings.anthropic_api_key, settings.claude_model_extracao, verify=settings.verify_ssl)
+    uso_ia.medir(_client)
+else:
+    _client = _openai
 
 SYSTEM = """Você lê mensagens dos grupos de WhatsApp de uma loja de carros (Grupo SB) e extrai \
 eventos de negócio de forma estruturada. As mensagens podem ser conversa livre OU formulários padronizados \
@@ -53,7 +60,7 @@ Regras:
 
 def extrair(mensagem: str, grupo_nome: str, grupo_tipo: str | None, vendedores: list[dict]) -> Extracao:
     if _client is None:
-        raise RuntimeError("OPENAI_API_KEY não configurada")
+        raise RuntimeError("IA não configurada (ANTHROPIC_API_KEY ou OPENAI_API_KEY)")
 
     nomes = ", ".join(
         f"{v['nome']} ({v['funcao']})" + (f" apelidos: {v['apelidos']}" if v.get("apelidos") else "")
@@ -65,8 +72,16 @@ def extrair(mensagem: str, grupo_nome: str, grupo_tipo: str | None, vendedores: 
         f"Equipe conhecida: {nomes}\n\n"
         f"Mensagem:\n{mensagem}"
     )
+    if settings.usa_claude:
+        # são ~70 campos opcionais, grande demais para o modo de schema: pede JSON e valida com o próprio Extracao
+        resp = _client.chat.completions.create(
+            model=settings.modelo_extracao, response_format={"type": "json_object"},
+            messages=[{"role": "system", "content": SYSTEM + "\n\nO objeto é um JSON que segue este schema (omita os "
+                       "campos sem informação):\n" + json.dumps(Extracao.model_json_schema(), ensure_ascii=False)},
+                      {"role": "user", "content": contexto}])
+        return Extracao.model_validate_json(resp.choices[0].message.content)
     resp = _client.beta.chat.completions.parse(
-        model=settings.openai_model_extracao,
+        model=settings.modelo_extracao,
         messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": contexto}],
         response_format=Extracao,
         temperature=0,
@@ -75,12 +90,12 @@ def extrair(mensagem: str, grupo_nome: str, grupo_tipo: str | None, vendedores: 
 
 
 def transcrever_audio(audio_bytes: bytes, mimetype: str | None) -> str:
-    if _client is None:
+    if _openai is None:  # o Claude não transcreve áudio
         raise RuntimeError("OPENAI_API_KEY não configurada")
     ext = "ogg" if "ogg" in (mimetype or "") else ("mp3" if "mp" in (mimetype or "") else "ogg")
     f = io.BytesIO(audio_bytes)
     f.name = f"audio.{ext}"
-    r = _client.audio.transcriptions.create(model="whisper-1", file=f, language="pt")
+    r = _openai.audio.transcriptions.create(model="whisper-1", file=f, language="pt")
     return (r.text or "").strip()
 
 
@@ -95,7 +110,7 @@ def ler_imagem(image_b64: str, mimetype: str | None) -> str:
         raise RuntimeError("OPENAI_API_KEY não configurada")
     data_uri = f"data:{mimetype or 'image/jpeg'};base64,{image_b64}"
     resp = _client.chat.completions.create(
-        model=settings.openai_model_extracao,  # mini: visão é frequente (grupo de fotos) e o caro não compensa
+        model=settings.modelo_extracao,  # mini: visão é frequente (grupo de fotos) e o caro não compensa
         messages=[
             {"role": "system", "content": VISAO_SYSTEM},
             {"role": "user", "content": [
@@ -117,9 +132,8 @@ Responda SOMENTE um JSON com:
 def extrair_nota_lead(observacao: str) -> dict:
     if _client is None:
         return {}
-    import json
     resp = _client.chat.completions.create(
-        model=settings.openai_model_extracao, temperature=0, response_format={"type": "json_object"},
+        model=settings.modelo_extracao, temperature=0, response_format={"type": "json_object"},
         messages=[{"role": "system", "content": NOTA_LEAD_SYSTEM}, {"role": "user", "content": observacao}])
     d = json.loads(resp.choices[0].message.content or "{}")
     return {k: (str(d[k])[:300] if d.get(k) else None) for k in ("troca", "oferta_entrada")}
@@ -145,11 +159,10 @@ def ler_documento(texto: str | None = None, image_b64: str | None = None, mimety
                   nome_arquivo: str | None = None) -> dict:
     if _client is None:
         return {}
-    import json
     conteudo: list = [{"type": "text", "text": f"Arquivo: {nome_arquivo or '-'}\n\n{(texto or '')[:6000]}"}]
     if image_b64:
         conteudo.append({"type": "image_url", "image_url": {"url": f"data:{mimetype or 'image/jpeg'};base64,{image_b64}"}})
     resp = _client.chat.completions.create(
-        model=settings.openai_model_extracao, temperature=0, response_format={"type": "json_object"},
+        model=settings.modelo_extracao, temperature=0, response_format={"type": "json_object"},
         messages=[{"role": "system", "content": DOC_SYSTEM}, {"role": "user", "content": conteudo}])
     return json.loads(resp.choices[0].message.content or "{}")

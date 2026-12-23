@@ -56,7 +56,7 @@ def novidades(texto: str, mid: str) -> dict:
         return {"ignored": "duplicada"}
     try:
         resp = llm._client.chat.completions.create(
-            model=settings.openai_model_extracao, temperature=0, response_format={"type": "json_object"},
+            model=settings.modelo_extracao, temperature=0, response_format={"type": "json_object"},
             messages=[{"role": "system", "content": PROMPT_NOVIDADES}, {"role": "user", "content": texto}])
         carros = json.loads(resp.choices[0].message.content or "{}").get("carros") or []
     except Exception:
@@ -207,7 +207,7 @@ def classificar(texto: str, autor_caio: bool, imagem: tuple | None) -> dict:
     if imagem and imagem[0]:
         conteudo.append({"type": "image_url", "image_url": {"url": f"data:{imagem[1] or 'image/jpeg'};base64,{imagem[0]}"}})
     resp = llm._client.chat.completions.create(
-        model=settings.openai_model_extracao, temperature=0, response_format={"type": "json_object"},
+        model=settings.modelo_extracao, temperature=0, response_format={"type": "json_object"},
         messages=[{"role": "system", "content": PROMPT}, {"role": "user", "content": conteudo}])
     return json.loads(resp.choices[0].message.content or "{}")
 

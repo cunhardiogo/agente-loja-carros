@@ -49,7 +49,7 @@ def extrair(texto: str, imagem_b64: str | None = None, mime: str | None = None) 
     if imagem_b64:
         conteudo.append({"type": "image_url", "image_url": {"url": f"data:{mime or 'image/jpeg'};base64,{imagem_b64}"}})
     resp = llm._client.chat.completions.create(
-        model=settings.openai_model_extracao, temperature=0, response_format={"type": "json_object"},
+        model=settings.modelo_extracao, temperature=0, response_format={"type": "json_object"},
         messages=[{"role": "system", "content": PROMPT}, {"role": "user", "content": conteudo}])
     return json.loads(resp.choices[0].message.content or "{}").get("itens") or []
 
@@ -92,7 +92,7 @@ def baixa_por_resumo(texto: str, em: datetime, historico: bool = False) -> dict:
 def identificar_carro(imagem_b64: str, mime: str | None = None) -> str | None:
     """Placa (e modelo, se der) que aparece na foto. None se não der pra ler."""
     resp = llm._client.chat.completions.create(
-        model=settings.openai_model_extracao, temperature=0, response_format={"type": "json_object"},
+        model=settings.modelo_extracao, temperature=0, response_format={"type": "json_object"},
         messages=[{"role": "system", "content": "Identifique o carro da foto. Responda SOMENTE JSON "
                    '{"placa": "ABC1D23" ou null, "carro": "marca e modelo" ou null}. Leia a placa com cuidado.'},
                   {"role": "user", "content": [{"type": "image_url", "image_url": {
