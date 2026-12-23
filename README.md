@@ -16,7 +16,7 @@ uvicorn app.main:app --reload
 ```
 
 ## Endpoints
-- `GET  /health` — healthcheck; `problemas` traz os códigos do que está parado (`ia`, `whatsapp`, `webhook`, `grupos`)
+- `GET  /health` — healthcheck; `problemas` traz os códigos do que está parado (`banco`, `ia`, `ia_consulta`, `whatsapp`, `webhook`, `grupos`)
 - `POST /webhook/evolution` — recebe mensagens do Evolution (configurar webhook na instância)
 
 ## Configurar webhook no Evolution
@@ -26,7 +26,7 @@ eventos `MESSAGES_UPSERT` e `MESSAGES_EDITED`.
 ## Quando algo falha
 - Mensagem que não deu pra tratar vai pra fila (`app/fila.py`) e é tentada de novo em 5 min, 20 min, 1 h, 4 h e 12 h.
   Com a IA fora do ar a fila espera, sem gastar tentativas. Se desistir, avisa o dono.
-- `app/saude.py` avisa o dono quando a IA, o WhatsApp, o webhook ou a leitura de um grupo para, e quando volta.
+- `app/saude.py` avisa o dono quando o banco, a IA, o WhatsApp, o webhook ou a leitura de um grupo para, e quando volta.
 - `app/conferencia.py` compara vendas e entregas com o Trello todo dia às 18h30 e manda só as diferenças ao dono.
 - O vigia do GitHub (`.github/workflows/vigia.yml`) falha, e manda e-mail, se o `/health` não responde ou traz problema.
 

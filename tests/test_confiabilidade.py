@@ -51,7 +51,7 @@ def limpo(monkeypatch):
     uso_ia.limpar_falha()
     saude._abertos.clear()
     saude._repassadas.clear()
-    saude._estado.update(conexao_ruim=0, repesca_em=0.0, grupos_ruins={}, atrasos=0)
+    saude._estado.update(conexao_ruim=0, banco_ruim=0, repesca_em=0.0, grupos_ruins={}, atrasos=0)
     fila.desistencias.clear()
     main._reaper_tent.clear()
     monkeypatch.setattr(settings, "evolution_instance", "cap")
@@ -204,6 +204,63 @@ def test_avisa_qualquer_parada_da_ia_e_a_volta(erro, definitiva, avisos, monkeyp
     assert "voltou" in avisos[1] and saude.problemas() == [] and adiantou == [1]
 
 
+def _db_402(*a, **k):
+    r = httpx.Response(402, request=httpx.Request("GET", "http://b"))
+    raise httpx.HTTPStatusError("402", request=r.request, response=r)
+
+
+@pytest.mark.parametrize("leitura", [True, False])
+def test_banco_bloqueado_avisa_mesmo_com_todo_o_resto_falhando(monkeypatch, avisos, leitura):
+    fora = {"v": True}
+    real = SimpleNamespace(**{n: (lambda *a, **k: _db_402() if fora["v"] else []) for n in
+                              ("select", "select_all", "insert", "insert_lock", "update", "delete", "upsert")})
+    for m in (saude, main, fila, flags):
+        monkeypatch.setattr(m, "db", real)
+    monkeypatch.setattr(settings, "somente_leitura", leitura)
+    monkeypatch.setattr(main, "_ult_saude", {k: time.time() for k in
+                        ("conexao", "ia", "repesca", "webhook", "silencio", "desistencias", "uso_ia")})
+    for nome in ("_checar_relatorios", "_checar_conferencia"):
+        monkeypatch.setattr(main, nome, _db_402)
+    monkeypatch.setitem(main._ult_lembrete, "t", 0.0)
+    for ult in (main._ult_trello, main._ult_planilha):
+        monkeypatch.setitem(ult, "t", time.time())
+    main_tick = main._tick_inner
+    try:
+        main_tick()
+    except httpx.HTTPStatusError:
+        pass  # fora do modo leitura o resto do ciclo ainda pode falhar; o aviso já saiu
+    assert len(avisos) == 1 and "BLOQUEADO" in avisos[0] and saude.problemas() == ["banco"]
+    fora["v"] = False
+    saude.checar_banco()
+    assert "voltou" in avisos[1] and saude.problemas() == []
+
+
+def test_pergunta_com_banco_bloqueado_diz_o_motivo(monkeypatch):
+    ditas = []
+    monkeypatch.setattr(main.acoes, "tentar_confirmar", _db_402)
+    monkeypatch.setattr(main.consulta, "salvar_conversa", lambda *a: None)
+    monkeypatch.setattr(main.evolution, "enviar_texto", lambda n, t: ditas.append(t))
+    main._consulta("oi", settings.meu_numero or "1")
+    assert "Supabase" in ditas[0]
+
+
+def test_modelo_das_perguntas_parado_avisa_sem_pausar_os_grupos(monkeypatch, avisos):
+    ruim = {"v": True}
+    def create(model, **k):
+        if model == settings.modelo_consulta and ruim["v"]:
+            raise ErroAPI(404)
+        return SimpleNamespace(usage=None)
+    monkeypatch.setattr(settings, "anthropic_api_key", "k")
+    cli = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    uso_ia.medir(cli)
+    monkeypatch.setattr(saude.llm, "_client", cli)
+    saude.checar_ia()
+    assert saude.problemas() == ["ia_consulta"] and len(avisos) == 1 and not uso_ia.fora_do_ar()
+    ruim["v"] = False
+    saude.checar_ia()
+    assert saude.problemas() == [] and "responder" in avisos[1]
+
+
 def test_mensagem_ruim_nao_conta_como_ia_fora():
     for _ in range(5):
         uso_ia._anotar(ValueError("a IA não devolveu JSON"))
@@ -271,8 +328,12 @@ def test_repescagem_volta_ate_a_ultima_leitura(monkeypatch):
     monkeypatch.setattr(saude.flags, "valor", lambda n: str(time.time() - 10 * 3600))
     assert 10 < saude._janela_repesca() < 11
     monkeypatch.setattr(saude.flags, "valor", lambda n: "1")
-    assert saude._janela_repesca() == 72
+    assert saude._janela_repesca() == 15 * 24
+    # sem marco gravado (banco já estava parado): volta até a última mensagem guardada
     monkeypatch.setattr(saude.flags, "valor", lambda n: None)
+    monkeypatch.setattr(saude, "db", Banco(mensagens=[{"em": (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()}]))
+    assert 120 < saude._janela_repesca() < 121
+    monkeypatch.setattr(saude, "db", Banco())
     assert saude._janela_repesca() == 2
 
 

@@ -13,9 +13,10 @@ from .leads import _dt, _iso
 log = logging.getLogger("agente")
 
 REPESCA_HORAS = 2
-REPESCA_MAX_HORAS = 72        # agente parado muito tempo: volta até aqui
+REPESCA_MAX_HORAS = 15 * 24   # agente ou banco parado muito tempo: volta até aqui
 SILENCIO_HORAS = 4            # nenhuma mensagem em nenhum grupo, em horário de loja
-_estado = {"conexao_ruim": 0, "repesca_em": 0.0, "grupos_ruins": {}, "atrasos": 0}
+_INICIO = datas.agora()
+_estado = {"conexao_ruim": 0, "banco_ruim": 0, "repesca_em": 0.0, "grupos_ruins": {}, "atrasos": 0}
 _repassadas: set[str] = set()  # já entregues por esta repescagem (reação e edição não vão pro arquivo e voltavam sempre)
 _COMUNS = {"conversation", "extendedTextMessage", "imageMessage"}
 
@@ -65,6 +66,9 @@ def _janela_repesca() -> float:
         ultima = _estado["repesca_em"] or float(flags.valor("repesca_em") or 0)
     except (TypeError, ValueError):
         ultima = 0
+    if not ultima:  # sem marco: volta até a última mensagem guardada antes de o agente subir
+        r = db.select("mensagens", {"select": "em", "em": f"lt.{_iso(_INICIO)}", "order": "em.desc", "limit": "1"})
+        ultima = _dt(r[0]["em"]).timestamp() if r else 0
     paradas = (time.time() - ultima) / 3600 + 0.5 if ultima else 0
     return min(max(REPESCA_HORAS, paradas), REPESCA_MAX_HORAS)
 
@@ -141,6 +145,28 @@ def checar_conexao() -> None:
                            "Precisa ler o QR de novo em evo.agenteintel.com.br/manager.", repetir_h=2)
 
 
+def banco_sem_pagamento(e: Exception) -> bool:
+    return isinstance(e, httpx.HTTPStatusError) and e.response.status_code == 402
+
+
+def checar_banco() -> None:
+    """Sem o banco nada é registrado nem respondido, e a fila também mora nele: quem recupera depois é a repescagem."""
+    try:
+        db.select("grupos", {"select": "jid", "limit": "1"})
+    except Exception as e:
+        _estado["banco_ruim"] += 1
+        if banco_sem_pagamento(e):
+            _abrir("banco", "⚠️ O banco do agente (Supabase) está BLOQUEADO por limite do plano ou pagamento. Não estou "
+                            "registrando nada dos grupos nem consigo responder perguntas. Resolva em supabase.com/dashboard, "
+                            "em Billing/Usage. Quando voltar, recupero as mensagens paradas (até 15 dias).", repetir_h=12)
+        elif _estado["banco_ruim"] >= 2:
+            _abrir("banco", f"⚠️ O banco do agente (Supabase) não está respondendo ({type(e).__name__}). Não estou "
+                            "registrando nada dos grupos nem consigo responder perguntas.")
+        return
+    _estado["banco_ruim"] = 0
+    _fechar("banco", "✅ O banco voltou. Estou recuperando as mensagens que ficaram paradas.")
+
+
 def checar_webhook() -> None:
     """Sem webhook o agente só lê pela repescagem, com até 10 minutos de atraso."""
     with _cliente() as c:
@@ -185,8 +211,24 @@ def checar_ia() -> None:
         nome, onde = ("O Claude", "platform.claude.com") if settings.usa_claude else ("A OpenAI", "platform.openai.com")
         _abrir("ia", f"⚠️ {nome} parou: {uso_ia.situacao()['motivo']}. O agente não está lendo formulários, fotos e "
                      f"comprovantes. As mensagens estão guardadas e serão processadas quando voltar. Painel: {onde}")
-    elif not uso_ia.situacao()["seguidas"] and _fechar("ia", "✅ A IA voltou. Estou processando as mensagens que ficaram paradas."):
-        fila.adiantar()
+    elif not uso_ia.situacao()["seguidas"]:
+        if _fechar("ia", "✅ A IA voltou. Estou processando as mensagens que ficaram paradas."):
+            fila.adiantar()
+        _checar_modelo_de_consulta()
+
+
+def _checar_modelo_de_consulta() -> None:
+    """As perguntas do dono usam outro modelo: ele pode falhar com a leitura dos grupos funcionando."""
+    try:
+        llm._client.chat.completions.create(model=settings.modelo_consulta, max_tokens=16,
+                                            messages=[{"role": "user", "content": "Responda apenas: ok"}])
+        _fechar("ia_consulta", "✅ Voltei a conseguir responder suas perguntas.")
+    except Exception as e:
+        s = uso_ia.situacao()
+        uso_ia._anotar(None)  # a leitura dos grupos está boa: não pausa a fila
+        if s["definitiva"] or getattr(e, "status_code", None) == 400:
+            _abrir("ia_consulta", f"⚠️ Leio os grupos normalmente, mas não consigo responder suas perguntas: o modelo "
+                                  f"{settings.modelo_consulta} recusou ({s['motivo'] or 'pedido inválido'}).")
 
 
 def avisar_desistencias() -> None:

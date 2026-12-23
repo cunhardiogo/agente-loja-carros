@@ -74,7 +74,7 @@ def _tick() -> None:
 def _checar_saude() -> None:
     agora_t = _time.time()
     ia_ruim = uso_ia.situacao()["seguidas"] > 0  # com a IA falhando, confere de 5 em 5 min pra avisar e retomar logo
-    for chave, intervalo, fn in (("conexao", 300, saude.checar_conexao), ("ia", 300 if ia_ruim else 1800, saude.checar_ia),
+    for chave, intervalo, fn in (("banco", 300, saude.checar_banco), ("conexao", 300, saude.checar_conexao), ("ia", 300 if ia_ruim else 1800, saude.checar_ia),
                                  ("repesca", 600, lambda: saude.repescar(_handle_event)),
                                  ("webhook", 1800, saude.checar_webhook), ("silencio", 1800, saude.checar_silencio),
                                  ("fila", 120, lambda: fila.tentar(_rotear_evento)),
@@ -114,9 +114,12 @@ def _checar_conferencia() -> None:
 def _tick_leitura() -> None:
     """Modo só leitura: recupera mensagens, confere a saúde e lê Trello e planilha. Nenhum envio, nenhuma escrita fora
     do banco do agente."""
-    _reaper_eventos()
-    _checar_saude()
-    _checar_conferencia()
+    _checar_saude()  # primeiro: com o banco fora, o resto falha e o aviso precisa sair mesmo assim
+    for fn in (_reaper_eventos, _checar_conferencia):
+        try:
+            fn()
+        except Exception:
+            log.exception("erro em %s", fn.__name__)
     for ult, intervalo, fn in ((_ult_trello, 180, preparacao_grupo.sincronizar_trello), (_ult_planilha, 600, planilha.sincronizar)):
         if _time.time() - ult["t"] > intervalo:
             ult["t"] = _time.time()
@@ -133,6 +136,7 @@ def _tick_inner() -> None:
     if settings.somente_leitura:
         _tick_leitura()
         return
+    _checar_saude()  # primeiro: com o banco fora, o resto falha e o aviso precisa sair mesmo assim
     if LEMBRETES_ATIVOS:
         _disparar_lembretes()
     _reaper_eventos()
@@ -164,7 +168,6 @@ def _tick_inner() -> None:
         except Exception:
             leads.sujo["v"] = vendas_grupo.sujo["v"] = entregas_grupo.sujo["v"] = True
             log.exception("erro escrevendo planilha de controle")
-    _checar_saude()
     agora_t = _time.time()
     try:
         ultimo = float(flags.valor("placas_autocerto_em") or 0)
@@ -430,7 +433,7 @@ def health():
         _tick()  # mesmo ciclo do loop interno (compartilham o throttle de 60s)
     except Exception:
         log.exception("erro no check periódico")
-    # problemas: só o código (ia, whatsapp, webhook, grupos), porque o endereço é aberto
+    # problemas: só o código (banco, ia, ia_consulta, whatsapp, webhook, grupos), porque o endereço é aberto
     return {"ok": True, "agora": datas.agora().strftime("%Y-%m-%d %H:%M:%S %Z"), "problemas": saude.problemas()}
 
 
@@ -614,9 +617,11 @@ def _consulta(pergunta: str, numero: str, papel: str = "dono", nome: str = "Diog
         if resposta is None:
             historico = consulta.carregar_historico(numero)
             resposta = consulta.responder(pergunta, historico, numero, papel=papel, nome=nome)
-    except Exception:
+    except Exception as e:
         log.exception("erro na consulta")
-        resposta = "Tive um problema ao consultar agora. Pode tentar de novo?"
+        resposta = ("Não consigo responder: o banco do agente (Supabase) está bloqueado por limite do plano ou pagamento. "
+                    "Precisa resolver em supabase.com/dashboard." if saude.banco_sem_pagamento(e)
+                    else "Tive um problema ao consultar agora. Pode tentar de novo?")
     consulta.salvar_conversa(numero, "user", pergunta)
     consulta.salvar_conversa(numero, "assistant", resposta)
     try:

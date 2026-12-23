@@ -69,4 +69,4 @@ def test_agendador_nao_chama_nada_que_escreve(monkeypatch):
     for u in (main._ult_lembrete, main._ult_trello, main._ult_planilha):
         monkeypatch.setitem(u, "t", 0.0)
     main._tick_inner()
-    assert chamou == [] and lidos == ["reaper", "saude", "trello", "planilha"]
+    assert chamou == [] and lidos == ["saude", "reaper", "trello", "planilha"]
