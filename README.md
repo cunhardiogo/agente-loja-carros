@@ -17,7 +17,6 @@ uvicorn app.main:app --reload
 
 ## Endpoints
 - `GET  /health` — healthcheck; `problemas` traz os códigos do que está parado (`ia`, `whatsapp`, `webhook`, `grupos`)
-- `GET  /entregas` — formulário que monta a lista do grupo ENTREGAS com placa e data obrigatórias (aberto, sem dados)
 - `POST /webhook/evolution` — recebe mensagens do Evolution (configurar webhook na instância)
 
 ## Configurar webhook no Evolution

@@ -755,15 +755,6 @@ def api_resolver_alerta(titulo: str = "", token: str = "", authorization: str = 
     return supervisor.resolver_alerta(titulo)
 
 
-@app.get("/entregas", response_class=HTMLResponse)
-def formulario_entregas():
-    """Monta a lista do grupo ENTREGAS com placa e data obrigatórias. Roda no celular do vendedor: não lê nem grava nada
-    aqui, por isso não pede senha."""
-    caminho = os.path.join(os.path.dirname(__file__), "static", "entregas.html")
-    with open(caminho, encoding="utf-8") as f:
-        return HTMLResponse(f.read())
-
-
 @app.get("/dashboard", response_class=HTMLResponse)
 def dashboard():
     caminho = os.path.join(os.path.dirname(__file__), "static", "dashboard.html")
