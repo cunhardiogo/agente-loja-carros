@@ -29,3 +29,9 @@ def test_rate_limit_reseta_no_minuto_seguinte(monkeypatch):
     assert main._rate_limit_ok(limite=1) is False
     t["v"] = 61.0  # minuto seguinte
     assert main._rate_limit_ok(limite=1) is True
+
+
+def test_log_nao_grava_url_com_chave_do_trello():
+    import logging
+    from app import main  # noqa: F401
+    assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)

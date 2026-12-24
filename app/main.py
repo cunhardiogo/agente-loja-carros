@@ -13,6 +13,7 @@ from . import (acoes, arquivo, equipe, sdrs_grupo, uso_ia, avaliacoes_grupo, fla
 from .config import settings
 
 logging.basicConfig(level=logging.INFO)
+logging.getLogger("httpx").setLevel(logging.WARNING)  # em INFO ele grava a URL inteira, com a chave e o token do Trello
 log = logging.getLogger("agente")
 
 app = FastAPI(title="Agente Loja de Carros — Grupo SB")
