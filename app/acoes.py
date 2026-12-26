@@ -4,7 +4,7 @@ são montadas a partir do banco. O que move ou apaga (mover/criar cartão, tirar
 até o dono responder "ok"."""
 import logging
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from . import datas, db, trello
 from .config import settings
@@ -65,6 +65,30 @@ def corrigir_lead(termo: str, vendedor: str | None = None, data: str | None = No
     _alterar("leads", l, upd, f"corrigir lead {l.get('cliente_nome')}")
     _sujo(leads)
     return {"ok": True, "lead": f"{l.get('cliente_nome')} — {l.get('veiculo')}", "alterado": upd}
+
+
+RESULTADOS = ("aguardando_retorno", "compareceu", "negociando", "vendido", "reservado", "nao_veio", "cancelado", "remarcado")
+
+
+def resultado_visita(lead_id: str, status: str, nova_data: str | None = None) -> dict:
+    """O dono diz no painel no que deu a visita. Fica no histórico, então "desfaz" no WhatsApp volta atrás."""
+    from . import leads, metricas
+    if status not in RESULTADOS:
+        return {"erro": "resultado desconhecido"}
+    if status == "remarcado":
+        try:
+            nova_data = date.fromisoformat(nova_data or "").isoformat()
+        except ValueError:
+            return {"erro": "diga para que dia remarcou"}
+    rows = db.select("leads", {"select": "*", "id": f"eq.{lead_id}", "removido": "eq.false", "limit": "1"})
+    if not rows:
+        return {"erro": "não achei essa visita"}
+    _alterar("leads", rows[0], {"status": status, "status_em": _iso(datetime.now(timezone.utc)),
+                                "nova_data": nova_data if status == "remarcado" else None},
+             f"resultado da visita de {rows[0].get('cliente_nome')}: {leads.STATUS_LABEL[status]}")
+    _sujo(leads)
+    metricas._cache_calc.clear()
+    return {"ok": True}
 
 
 def corrigir_entrega(termo: str, data: str | None = None, horario: str | None = None,

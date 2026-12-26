@@ -4,6 +4,7 @@ import os
 
 from collections import deque
 from datetime import timedelta
+from uuid import UUID
 
 from fastapi import BackgroundTasks, FastAPI, Header, Request
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -801,6 +802,14 @@ def api_descartar(evento_id: str, token: str = "", authorization: str = Header(N
     if not _autorizado(token, authorization):
         return JSONResponse({"erro": "não autorizado"}, status_code=401)
     return confirmacao.descartar_id(evento_id)
+
+
+@app.post("/api/visitas/{lead_id}/resultado")
+def api_resultado_visita(lead_id: UUID, status: str, data: str = "", token: str = "", authorization: str = Header(None)):
+    if not _autorizado(token, authorization):
+        return JSONResponse({"erro": "não autorizado"}, status_code=401)
+    r = acoes.resultado_visita(str(lead_id), status, data or None)
+    return JSONResponse(r, status_code=400 if r.get("erro") else 200)
 
 
 @app.post("/api/alertas/resolver")

@@ -424,11 +424,15 @@ def avaliacoes(ini: str, fim: str) -> dict:
     minutos = [_horas(a["avaliado_em"], a["valor_em"]) * 60 for a in com_valor if a.get("valor_em")]
     pct_fipe = [a["valor_avaliacao"] / a["fipe"] * 100 for a in com_valor if a.get("valor_avaliacao") and a.get("fipe")]
     fechou = [a for a in rows if a.get("status") == "fechou"]
-    por_vend: dict = defaultdict(lambda: {"avaliacoes": 0, "fechou": 0})
+    por_vend: dict = defaultdict(lambda: {"avaliacoes": 0, "fechou": 0, "min": []})
     for a in rows:
         p = por_vend[nomes.get(a.get("vendedor_id"), "Sem vendedor")]
         p["avaliacoes"] += 1
         p["fechou"] += a.get("status") == "fechou"
+        if a.get("valor_texto") and a.get("valor_em"):
+            p["min"].append(_horas(a["avaliado_em"], a["valor_em"]) * 60)
+    for p in por_vend.values():
+        p["minutos_ate_valor"] = _med(p.pop("min"))
     return {
         "avaliacoes": len(rows), "com_valor": len(com_valor), "com_valor_pct": _pct(len(com_valor), len(rows)),
         "minutos_ate_valor": _med(minutos), "valor_em_ate_5min_pct": _pct(sum(1 for m in minutos if m <= 5), len(minutos)),
@@ -572,7 +576,7 @@ def calcular(nome: str = "mes", inicio: str | None = None, fim: str | None = Non
                 out[s] = {"erro": str(e)}
     if "desempenho" in pedir:  # só quando pedem: repete vendas e leads, por pessoa
         from . import desempenho
-        out["desempenho"] = desempenho.calcular(ini, fim)
+        out["desempenho"] = desempenho.calcular(ini, fim, detalhe="painel" in pedir)
     if "marketing" in pedir:
         out["marketing"] = marketing(ini, fim, out.get("vendas"), out.get("leads"))
     if "equipe" in pedir and all("erro" not in out.get(s, {}) for s in ("vendas", "leads", "entregas", "avaliacoes", "recall")):

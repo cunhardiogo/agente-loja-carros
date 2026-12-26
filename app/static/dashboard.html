@@ -4,551 +4,326 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Painel — Loja SB</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <style>
-  body{background:#0b1020}
-  .tab.ativa{background:#4f46e5;color:#fff}
-  .tab{white-space:nowrap}
-  ::-webkit-scrollbar{height:6px;width:6px}::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ef,#131215);--card:light-dark(#fff,#1d1c20);--ink:light-dark(#1b191d,#f3f1f4);--mut:light-dark(#66616b,#a8a2ae);--line:light-dark(#e6e2dd,#34323a);
+--ac:light-dark(#f2664b,#ff7d63);--aci:light-dark(#b2301a,#ff9b86);--on:#2a0d05;
+--ok:light-dark(#0b6b43,#6fdcab);--wa:light-dark(#855400,#f5c469);--cr:light-dark(#b3261e,#ff9d94);--tint:color-mix(in srgb,var(--ac) 14%,var(--card))}
+:root[data-modo=light]{color-scheme:light}:root[data-modo=dark]{color-scheme:dark}
+:root[data-cor=azul]{--ac:light-dark(#2f6fed,#7aa5ff);--aci:light-dark(#1d4fc0,#a5c2ff);--on:light-dark(#fff,#0b1530)}
+:root[data-cor=verde]{--ac:light-dark(#0f8060,#3cc795);--aci:light-dark(#0b6148,#77dfb8);--on:light-dark(#fff,#04211a)}
+:root[data-cor=roxo]{--ac:light-dark(#7548e8,#a98dff);--aci:light-dark(#5a2fd0,#c6b5ff);--on:light-dark(#fff,#160b33)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}:focus-visible{outline:3px solid var(--aci);outline-offset:2px}
+h1,h2,p,ul{margin:0}h1{font-size:clamp(26px,4vw,34px);line-height:1.1;font-weight:800;letter-spacing:-.02em}h2{font-size:18px;font-weight:700}
+.app{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100vh}
+aside{background:var(--card);border-right:1px solid var(--line);padding:22px 14px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:18px}
+.marca{font-weight:800;font-size:19px;padding:0 10px}
+nav{display:grid;gap:4px}nav a{display:flex;align-items:center;gap:11px;min-height:44px;padding:0 12px;border-radius:12px;color:var(--mut);text-decoration:none;font-weight:600}
+nav a:hover{background:var(--bg)}nav a[aria-current]{background:var(--ac);color:var(--on)}nav svg{width:20px;height:20px;flex:none}nav a.cel{display:none}
+.n{background:var(--cr);color:var(--card);border-radius:20px;font-size:13px;padding:0 7px;margin-left:auto}
+.tema{margin-top:auto;display:grid;gap:10px;padding:0 6px}.cores{display:flex;gap:4px}.cores button{width:44px;height:44px;border:0;background:none;padding:9px;border-radius:12px}
+.cores i{display:block;width:26px;height:26px;border-radius:50%}.cores [aria-pressed=true] i{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--ink)}
+.bt{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:0 14px;font-weight:600}.bt:disabled{opacity:.35;cursor:default}.bt.p{background:var(--ac);color:var(--on);border:0}
+main{padding:26px clamp(16px,3vw,36px) 48px;max-width:1240px;width:100%}
+.top{display:flex;flex-wrap:wrap;gap:14px;align-items:end;justify-content:space-between;margin-bottom:22px}.mut{color:var(--mut);font-size:14px}
+.per{display:flex;gap:8px}.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px}.seg button{border:0;background:none;min-height:40px;padding:0 14px;border-radius:10px;font-weight:600;color:var(--mut)}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--card)}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}.card{background:var(--card);border-radius:20px;padding:20px;grid-column:span 12}
+.k{grid-column:span 3}.k b{display:block;font-size:clamp(22px,2.7vw,34px);font-weight:800;line-height:1.15;letter-spacing:-.02em;margin:6px 0 4px;white-space:nowrap}
+.k.um{background:var(--ac);color:var(--on)}.k.um .mut,.k.um .up,.k.um .dn{color:inherit}
+.s8{grid-column:span 8}.s6{grid-column:span 6}.s4{grid-column:span 4}
+.cab{display:flex;justify-content:space-between;gap:4px 12px;align-items:baseline;margin-bottom:16px;flex-wrap:wrap}
+.bars{display:flex;gap:8px;height:220px;align-items:stretch;border-bottom:1px solid var(--line)}
+.bars button{flex:1;border:0;background:none;padding:0;display:flex;align-items:end;justify-content:center}
+.bars i{display:block;width:100%;max-width:46px;border-radius:8px 8px 0 0;background:repeating-linear-gradient(135deg,var(--ac) 0 4px,color-mix(in srgb,var(--ac) 35%,var(--card)) 4px 9px)}
+.bars button.on i{background:var(--ac)}
+.eixo{display:flex;gap:8px;font-size:13px;color:var(--mut);margin-top:6px}.eixo span{flex:1;text-align:center;white-space:nowrap}
+.dica{min-height:48px;font-size:14px;color:var(--mut)}.dica b{color:var(--ink);font-size:20px;display:block;line-height:1.2}
+.hb{display:grid;gap:13px}.hb>div{display:grid;gap:5px}.hb .l{display:flex;justify-content:space-between;gap:10px;font-size:15px}.hb .l b{white-space:nowrap}
+.tr{height:12px;border-radius:6px;background:var(--bg);overflow:hidden}.tr i{display:block;height:100%;border-radius:0 6px 6px 0;background:var(--ac)}
+.gauge{display:grid;justify-items:center;text-align:center}.gauge svg{width:min(100%,260px)}.gauge b{font-size:38px;font-weight:800;line-height:1;margin-top:-54px}.gauge p{margin-top:8px}
+.par{display:grid;gap:10px;margin:18px 0 0}.par div{display:flex;justify-content:space-between;gap:10px;font-size:15px}.par dd{margin:0;font-weight:700}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:15px}th{font-size:13px;color:var(--mut);font-weight:600;text-align:right;padding:8px 10px;white-space:nowrap}
+td{padding:12px 10px;border-top:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left;padding-left:0;font-weight:600;position:sticky;left:0;background:var(--card)}
+.av{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--tint);color:var(--aci);font-weight:700;font-size:15px;margin-right:10px}
+.up{color:var(--ok);font-weight:600}.dn{color:var(--cr);font-weight:600}.wa{color:var(--wa);font-weight:600}
+.vis{display:grid;grid-template-columns:76px minmax(0,1.3fr) minmax(0,1fr) 190px;gap:6px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.vis:first-child{border:0}
+.vis b{display:block}.vis .r{display:grid;gap:6px}select,input{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px;width:100%}
+.vis select{font-weight:600}.vis select.sem{border-color:var(--wa);color:var(--wa)}.vis select.vendido{color:var(--ok)}.vis select.nao_veio{color:var(--cr)}
+.aviso{background:var(--tint);border-radius:16px;padding:14px 18px;grid-column:span 12;display:flex;gap:4px 12px;justify-content:space-between;align-items:center;flex-wrap:wrap}.aviso a{color:var(--aci);font-weight:700;min-height:44px;display:flex;align-items:center}
+.vend{grid-column:span 3}.vend .q{font-size:30px;font-weight:800;line-height:1.1;margin:12px 0 2px}.vend .tr{margin:10px 0 6px}
+.lst{list-style:none;padding:0}.lst li{padding:12px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:center;overflow-wrap:anywhere}.lst li:first-child{border:0}.lst li>:last-child:not(:first-child){flex:none;text-align:right;max-width:55%}.lst a{color:var(--aci);min-height:44px;display:inline-flex;align-items:center}
+.mais{display:grid;gap:10px;grid-column:span 12}.mais a{background:var(--card);border-radius:16px;padding:16px 18px;color:inherit;text-decoration:none;font-weight:700}
+.txt{white-space:pre-line;overflow-wrap:anywhere}#entrar{display:grid;gap:12px;max-width:360px;margin:12vh auto;padding:24px}#erro{color:var(--cr);font-weight:600;margin-bottom:14px}
+@media(max-width:1000px){.k,.vend,.s6{grid-column:span 6}.s8,.s4{grid-column:span 12}}
+@media(max-width:760px){.app{display:block}aside{position:static;height:auto;overflow:visible;border:0;padding:14px 16px 0;background:none;flex-direction:row;align-items:center;gap:8px;justify-content:space-between}.marca{padding:0;font-size:16px}.tema{margin:0;display:flex;padding:0;gap:2px}.cores{gap:0}.cores button{width:34px;padding:9px 6px}.cores i{width:20px;height:20px;margin-top:3px}
+nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--card);border-top:1px solid var(--line);grid-template-columns:repeat(5,minmax(0,1fr));padding:6px;gap:2px}nav a{flex-direction:column;justify-content:center;gap:2px;font-size:13px;padding:6px 0;min-height:54px;position:relative}nav a.pc{display:none}nav a.cel{display:flex}.n{position:absolute;top:2px;right:12px}
+main{padding:18px 16px 100px}.per,.seg{width:100%}.seg button{flex:1;padding:0 6px;font-size:15px}.card{padding:16px;border-radius:16px}.grid{gap:12px}.bars,.eixo{gap:4px}.eixo.m span:nth-child(even){visibility:hidden}
+.vis{grid-template-columns:66px minmax(0,1fr)}.vis>:nth-child(n+3){grid-column:2}}
+@media(max-width:560px){.s6{grid-column:span 12}}@media(max-width:420px){.vend{grid-column:span 12}}
 </style>
 </head>
-<body class="text-slate-100 min-h-screen">
-<div class="max-w-6xl mx-auto p-3 sm:p-5">
-  <header class="flex items-center justify-between mb-4 gap-2">
-    <div class="min-w-0">
-      <h1 class="text-xl sm:text-2xl font-bold truncate">🚗 Painel — Loja SB</h1>
-      <p class="text-slate-400 text-xs sm:text-sm" id="subtitulo">Carregando…</p>
-    </div>
-    <div class="flex items-center gap-2 shrink-0">
-      <span class="text-slate-500 text-xs hidden sm:inline" id="atualizado">—</span>
-      <button onclick="carregar()" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium">↻</button>
-    </div>
-  </header>
-
-  <div id="erro" class="hidden bg-red-900/40 border border-red-700 text-red-200 rounded-lg p-4 mb-4"></div>
-
-  <!-- KPIs (sempre visíveis) -->
-  <section class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 sm:gap-3 mb-4">
-    <div class="bg-indigo-900/40 rounded-xl p-3 border border-indigo-600">
-      <p class="text-indigo-300 text-[10px] uppercase">Vendidos/mês</p>
-      <p class="text-2xl font-bold" id="kpi_vendidos">—</p></div>
-    <div class="bg-amber-900/30 rounded-xl p-3 border border-amber-700/60">
-      <p class="text-amber-300 text-[10px] uppercase">Reservados</p>
-      <p class="text-2xl font-bold" id="kpi_reservados">—</p></div>
-    <div class="bg-slate-800/60 rounded-xl p-3 border border-slate-700">
-      <p class="text-slate-400 text-[10px] uppercase">Faturamento</p>
-      <p class="text-xl font-bold text-emerald-400" id="kpi_total">—</p></div>
-    <div class="bg-slate-800/60 rounded-xl p-3 border border-slate-700">
-      <p class="text-slate-400 text-[10px] uppercase">Ticket médio</p>
-      <p class="text-xl font-bold" id="kpi_ticket">—</p></div>
-    <div class="bg-slate-800/60 rounded-xl p-3 border border-slate-700">
-      <p class="text-slate-400 text-[10px] uppercase">A receber</p>
-      <p class="text-xl font-bold text-amber-400" id="kpi_receber">—</p></div>
-    <div class="bg-rose-900/30 rounded-xl p-3 border border-rose-700/60">
-      <p class="text-rose-300 text-[10px] uppercase">Alertas</p>
-      <p class="text-2xl font-bold text-rose-300" id="kpi_alertas">—</p></div>
-  </section>
-
-  <!-- Abas -->
-  <nav class="flex gap-2 mb-4 overflow-x-auto pb-1">
-    <button class="tab ativa px-4 py-2 rounded-lg bg-slate-800 text-sm font-medium" data-tab="radar" onclick="aba('radar')">🛰️ Radar <span id="badge_radar" class="ml-1 text-xs bg-rose-600 rounded-full px-1.5 hidden"></span></button>
-    <button class="tab px-4 py-2 rounded-lg bg-slate-800 text-sm font-medium" data-tab="funil" onclick="aba('funil')">📊 Funil</button>
-    <button class="tab px-4 py-2 rounded-lg bg-slate-800 text-sm font-medium" data-tab="equipe" onclick="aba('equipe')">👥 Equipe</button>
-    <button class="tab px-4 py-2 rounded-lg bg-slate-800 text-sm font-medium" data-tab="financeiro" onclick="aba('financeiro')">💰 Financeiro</button>
-    <button class="tab px-4 py-2 rounded-lg bg-slate-800 text-sm font-medium" data-tab="estoque" onclick="aba('estoque')">🏷️ Estoque</button>
-  </nav>
-
-  <!-- ===== EQUIPE (semana, por vendedor e SDR) ===== -->
-  <div data-pane="equipe" class="hidden">
-    <div class="flex items-center justify-between gap-2 mb-4">
-      <button onclick="semana(-1)" aria-label="Semana anterior" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700">◀</button>
-      <p class="font-semibold text-center" id="eq_periodo">—</p>
-      <button onclick="semana(1)" id="eq_prox" aria-label="Próxima semana" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30">▶</button>
-    </div>
-    <div id="eq_corpo"></div>
-  </div>
-
-  <!-- ===== RADAR ===== -->
-  <div data-pane="radar">
-    <section class="bg-gradient-to-br from-indigo-900/40 to-slate-800/40 rounded-xl p-4 border border-indigo-700/50 mb-4">
-      <h2 class="font-semibold mb-2">🧠 Leitura do dia</h2>
-      <p class="text-slate-200 text-sm whitespace-pre-line" id="insight">—</p>
-    </section>
-
-    <section class="bg-slate-800/60 rounded-xl p-4 border border-slate-700 mb-4">
-      <h2 class="font-semibold mb-3">🛰️ Alertas abertos (<span id="radar_qtd">0</span>)</h2>
-      <ul id="lista_radar" class="space-y-2 text-sm"></ul>
-    </section>
-
-    <section class="bg-slate-800/60 rounded-xl p-4 border border-slate-700 mb-4">
-      <h2 class="font-semibold mb-3">📥 Aguardando sua confirmação (<span id="pend_qtd">0</span>)</h2>
-      <ul id="lista_pendentes" class="space-y-2 text-sm"></ul>
-    </section>
-
-    <section class="bg-slate-800/60 rounded-xl p-4 border border-slate-700 mb-4">
-      <h2 class="font-semibold mb-3">📞 Ligar hoje (<span id="ligar_qtd">0</span>)</h2>
-      <ul id="lista_ligar" class="text-sm divide-y divide-slate-700"></ul>
-    </section>
-    <section class="bg-slate-800/60 rounded-xl p-4 border border-slate-700 mb-4">
-      <h2 class="font-semibold mb-3">📝 Anotações (<span id="notas_qtd">0</span>)</h2>
-      <ul id="lista_notas" class="text-sm divide-y divide-slate-700"></ul>
-    </section>
-    <section class="bg-slate-800/60 rounded-xl p-4 border border-slate-700">
-      <h2 class="font-semibold mb-3">🔧 Recalls em aberto (<span id="recalls_qtd">0</span>)</h2>
-      <ul id="lista_recalls" class="text-sm divide-y divide-slate-700"></ul>
-    </section>
-  </div>
-
-  <!-- ===== FUNIL ===== -->
-  <div data-pane="funil" class="hidden">
-    <section class="bg-slate-800/60 rounded-xl p-4 border border-slate-700 mb-4">
-      <h2 class="font-semibold mb-3">🎯 Metas do mês</h2>
-      <div id="metas" class="space-y-3 text-sm"></div>
-    </section>
-    <section class="bg-slate-800/60 rounded-xl p-4 border border-slate-700 mb-4">
-      <h2 class="font-semibold mb-3">🔻 Funil do mês</h2>
-      <div id="funil" class="space-y-2"></div>
-    </section>
-    <section class="grid md:grid-cols-2 gap-4 mb-4">
-      <div class="bg-slate-800/60 rounded-xl p-4 border border-slate-700">
-        <h2 class="font-semibold mb-3">🏆 Ranking de vendedores</h2>
-        <canvas id="grafRanking" height="180"></canvas>
-      </div>
-      <div class="bg-slate-800/60 rounded-xl p-4 border border-slate-700">
-        <h2 class="font-semibold mb-3">📅 Agendamentos (mês)</h2>
-        <div class="grid grid-cols-3 gap-3 text-center">
-          <div><p class="text-2xl font-bold text-emerald-400" id="ag_vieram">—</p><p class="text-xs text-slate-400">Vieram</p></div>
-          <div><p class="text-2xl font-bold text-red-400" id="ag_faltaram">—</p><p class="text-xs text-slate-400">Faltaram</p></div>
-          <div><p class="text-2xl font-bold" id="ag_taxa">—</p><p class="text-xs text-slate-400">Taxa</p></div>
-        </div>
-        <p class="text-slate-400 text-sm mt-3" id="ag_total"></p>
-        <div class="mt-3 grid grid-cols-2 gap-3 text-center">
-          <div><p class="text-3xl font-bold text-indigo-400" id="conv_taxa">—</p><p class="text-xs text-slate-400" id="conv_det">conversão</p></div>
-        </div>
-      </div>
-    </section>
-    <section class="bg-slate-800/60 rounded-xl p-4 border border-slate-700">
-      <h2 class="font-semibold mb-3">📣 Vendas por canal (mês)</h2>
-      <ul id="lista_canais" class="text-sm divide-y divide-slate-700"></ul>
-    </section>
-  </div>
-
-  <!-- ===== FINANCEIRO ===== -->
-  <div data-pane="financeiro" class="hidden">
-    <section class="grid sm:grid-cols-3 gap-3 mb-4">
-      <div class="bg-slate-800/60 rounded-xl p-4 border border-slate-700">
-        <p class="text-slate-400 text-xs uppercase">Faturamento (mês)</p>
-        <p class="text-2xl font-bold text-emerald-400" id="fin_total">—</p>
-        <p class="text-slate-500 text-xs" id="fin_qtd">—</p></div>
-      <div class="bg-slate-800/60 rounded-xl p-4 border border-slate-700">
-        <p class="text-slate-400 text-xs uppercase">A receber</p>
-        <p class="text-2xl font-bold text-amber-400" id="fin_receber">—</p>
-        <p class="text-slate-500 text-xs" id="fin_receber_qtd">—</p></div>
-      <div class="bg-slate-800/60 rounded-xl p-4 border border-slate-700">
-        <p class="text-slate-400 text-xs uppercase">Over total (mês)</p>
-        <p class="text-2xl font-bold text-sky-400" id="fin_over">—</p></div>
-    </section>
-    <section class="bg-slate-800/60 rounded-xl p-4 border border-slate-700 mb-4">
-      <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
-        <h2 class="font-semibold">📲 Meta Ads</h2>
-        <select id="ma_periodo" onchange="carregarMeta()" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-sm">
-          <option value="hoje">Hoje</option>
-          <option value="ontem">Ontem</option>
-          <option value="semana" selected>Últimos 7 dias</option>
-          <option value="30d">Últimos 30 dias</option>
-          <option value="mes">Este mês</option>
-        </select>
-      </div>
-      <div id="meta_ads_box" class="hidden">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center mb-3">
-          <div><p class="text-xl font-bold text-rose-300" id="ma_gasto">—</p><p class="text-[10px] text-slate-400">Gasto</p></div>
-          <div><p class="text-xl font-bold text-emerald-400" id="ma_leads">—</p><p class="text-[10px] text-slate-400">Leads</p></div>
-          <div><p class="text-xl font-bold text-sky-400" id="ma_cpl">—</p><p class="text-[10px] text-slate-400">Custo/lead</p></div>
-          <div><p class="text-xl font-bold text-indigo-300" id="ma_conversas">—</p><p class="text-[10px] text-slate-400">Conversas</p></div>
-        </div>
-        <p class="text-xs text-slate-400 mb-3" id="ma_roas">—</p>
-        <ul id="ma_campanhas" class="text-xs divide-y divide-slate-700/60"></ul>
-      </div>
-      <p id="meta_ads_off" class="text-slate-500 text-sm">Meta Ads não conectado.</p>
-      <p id="meta_ads_load" class="text-slate-500 text-sm hidden">Carregando…</p>
-    </section>
-    <section class="bg-slate-800/60 rounded-xl p-4 border border-slate-700 mb-4">
-      <h2 class="font-semibold mb-3">💰 A receber (detalhe)</h2>
-      <ul id="lista_receber" class="text-sm divide-y divide-slate-700"></ul>
-    </section>
-    <section class="bg-slate-800/60 rounded-xl p-4 border border-slate-700">
-      <h2 class="font-semibold mb-3">📉 Margem avaliações (mês)</h2>
-      <p class="text-2xl font-bold text-emerald-400" id="marg_media">—</p>
-      <p class="text-slate-400 text-xs mb-2">média abaixo da FIPE · <span id="marg_qtd">0</span> avaliação(ões)</p>
-      <ul id="lista_margem" class="text-xs divide-y divide-slate-700"></ul>
-    </section>
-  </div>
-
-  <!-- ===== ESTOQUE ===== -->
-  <div data-pane="estoque" class="hidden">
-    <section class="bg-slate-800/60 rounded-xl p-4 border border-slate-700 mb-4">
-      <h2 class="font-semibold mb-3">⏱️ Giro do estoque — média <span id="giro_media" class="text-indigo-300">—</span> dias parado</h2>
-      <div class="grid grid-cols-4 gap-2 text-center mb-3">
-        <div><p class="text-lg font-bold text-emerald-400" id="giro_0">—</p><p class="text-[10px] text-slate-400">0-15d</p></div>
-        <div><p class="text-lg font-bold text-sky-400" id="giro_1">—</p><p class="text-[10px] text-slate-400">16-30d</p></div>
-        <div><p class="text-lg font-bold text-amber-400" id="giro_2">—</p><p class="text-[10px] text-slate-400">31-60d</p></div>
-        <div><p class="text-lg font-bold text-rose-400" id="giro_3">—</p><p class="text-[10px] text-slate-400">60+d</p></div>
-      </div>
-      <ul id="lista_giro" class="text-sm divide-y divide-slate-700"></ul>
-    </section>
-    <section class="grid md:grid-cols-2 gap-4 mb-4">
-      <div class="bg-slate-800/60 rounded-xl p-4 border border-slate-700">
-        <h2 class="font-semibold mb-3">🏷️ Carros a anunciar (<span id="estoque_qtd">0</span>)</h2>
-        <ul id="lista_estoque" class="text-sm divide-y divide-slate-700"></ul>
-      </div>
-      <div class="bg-slate-800/60 rounded-xl p-4 border border-slate-700">
-        <h2 class="font-semibold mb-3">🎁 Próximas entregas (<span id="entregas_qtd">0</span>)</h2>
-        <ul id="lista_entregas" class="text-sm divide-y divide-slate-700"></ul>
-      </div>
-    </section>
-    <section class="bg-slate-800/60 rounded-xl p-4 border border-slate-700 mb-4">
-      <h2 class="font-semibold mb-3">🚗 Carros vendidos (<span id="vend_qtd">0</span>) · <span class="text-amber-400" id="vend_pend">0 a entregar</span></h2>
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm min-w-[640px]">
-          <thead><tr class="text-slate-400 text-left border-b border-slate-700">
-            <th class="py-1 pr-3">Cliente</th><th class="py-1 pr-3">Carro</th><th class="py-1 pr-3">Valor</th>
-            <th class="py-1 pr-3">Venda</th><th class="py-1 pr-3">Entrega</th><th class="py-1">Pgto</th>
-          </tr></thead>
-          <tbody id="lista_vendidos"></tbody>
-        </table>
-      </div>
-    </section>
-    <section class="bg-slate-800/60 rounded-xl p-4 border border-slate-700">
-      <h2 class="font-semibold mb-3">🔍 Avaliações (<span id="aval_qtd">0</span>)</h2>
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm min-w-[720px]">
-          <thead><tr class="text-slate-400 text-left border-b border-slate-700">
-            <th class="py-1 pr-3">Carro</th><th class="py-1 pr-3">Ano</th><th class="py-1 pr-3">FIPE</th>
-            <th class="py-1 pr-3">Cliente pensa</th><th class="py-1 pr-3">Avaliado</th>
-            <th class="py-1 pr-3">Interesse</th><th class="py-1">Obs</th>
-          </tr></thead>
-          <tbody id="lista_aval"></tbody>
-        </table>
-      </div>
-    </section>
-  </div>
-
-  <p class="text-center text-slate-600 text-xs mt-6 sm:hidden">Atualizado em <span id="atualizado_m">—</span></p>
-</div>
-
+<body>
+<form id="entrar" class="card" hidden><h1>Painel da loja</h1><label for="senha">Token de acesso</label><input id="senha" type="password" autocomplete="current-password" required><button class="bt p">Entrar</button><p class="mut" id="entrar_msg" role="alert"></p></form>
+<div class="app" id="app"><aside><p class="marca">Loja SB</p><nav id="nav" aria-label="Páginas"></nav>
+<div class="tema"><div class="cores" id="cores" role="group" aria-label="Cor do painel"></div><button class="bt" id="modo">Escuro</button></div></aside>
+<main><div class="top"><div><h1 id="tit"></h1><p class="mut" id="sub"></p></div>
+<div class="per" id="per"><button class="bt" id="antes" aria-label="Período anterior">◀</button><div class="seg" role="group" aria-label="Período"><button data-tipo="semana">Semana</button><button data-tipo="mes">Mês</button></div><button class="bt" id="depois" aria-label="Próximo período">▶</button></div></div>
+<p id="erro" role="alert" hidden></p><div class="grid" id="tela"></div></main></div>
 <script>
-const brl = v => (v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
-const dm = s => s ? s.slice(8,10)+'/'+s.slice(5,7) : '';
-const hm = s => s ? s.slice(0,5) : '';
+const $ = i => document.getElementById(i);
 // escapa qualquer dado vindo do banco/WhatsApp antes de ir pro innerHTML (anti-XSS)
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SEV = {critico:'border-rose-600 bg-rose-900/30', aviso:'border-amber-600/60 bg-amber-900/20', info:'border-sky-700/50 bg-sky-900/15'};
-const SEV_IC = {critico:'🔴', aviso:'🟡', info:'🔵'};
-let chart, tok;
+const guarda = (k,v) => { try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k,v); }catch(e){} };
+const le = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+const brl = v => v==null ? '—' : 'R$ '+Math.round(v).toLocaleString('pt-BR');
+const mil = v => v>=1e6 ? 'R$ '+(v/1e6).toFixed(2).replace('.',',')+' mi' : v>=1e4 ? 'R$ '+Math.round(v/1e3)+' mil' : brl(v);
+const num = v => v==null ? '—' : String(v).replace('.',',');
+const pct = v => v==null ? '—' : num(v)+'%';
+const dm = s => s ? s.slice(8,10)+'/'+s.slice(5,7) : '—';
+const de = (a,b) => b ? `${a} de ${b}` : '—';
 
-function token(){
-  if(tok) return tok;
-  tok = new URLSearchParams(location.search).get('token') || localStorage.getItem('sb_token');
-  if(!tok){ tok = prompt('Token de acesso do painel:'); }
-  if(tok) localStorage.setItem('sb_token', tok);
-  // tira o token da URL (não fica em histórico/log)
-  if(location.search.includes('token=')){ history.replaceState(null,'',location.pathname); }
-  return tok;
+// ===== acesso =====
+let tok = new URLSearchParams(location.search).get('token') || le('sb_token');
+if(location.search.includes('token=')) history.replaceState(null,'',location.pathname+location.hash);  // token não fica no histórico
+if(tok) guarda('sb_token', tok);
+function pedirToken(msg){ tok = null; guarda('sb_token', null); $('app').hidden = true; $('entrar').hidden = false; $('entrar_msg').textContent = msg||''; $('senha').focus(); }
+$('entrar').onsubmit = e => { e.preventDefault(); tok = $('senha').value.trim(); $('senha').value = ''; guarda('sb_token', tok); $('entrar').hidden = true; $('app').hidden = false; D = {}; carregar(); };
+async function api(path, opts){
+  const r = await fetch(path, {...opts, headers:{Authorization:'Bearer '+tok}});  // token no header, não na URL
+  if(r.status===401){ pedirToken('Token inválido.'); throw new Error('Token inválido.'); }
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.erro || 'Não consegui carregar. Tente de novo.');
+  return d;
 }
 
-// token vai no header Authorization (não na query string)
-function api(path, opts){
-  opts = opts||{};
-  opts.headers = Object.assign({}, opts.headers, {'Authorization':'Bearer '+token()});
-  return fetch(path, opts);
-}
-
-function aba(nome){
-  document.querySelectorAll('[data-pane]').forEach(p=>p.classList.toggle('hidden', p.dataset.pane!==nome));
-  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('ativa', t.dataset.tab===nome));
-  if(nome==='equipe') carregarEquipe();
-}
-
-async function carregar(){
-  const erro = document.getElementById('erro'); erro.classList.add('hidden');
-  try{
-    const r = await api('/api/metrics');
-    if(r.status===401){ localStorage.removeItem('sb_token'); tok=null; throw new Error('Token inválido. Recarregue a página.'); }
-    render(await r.json());
-  }catch(e){ erro.textContent = e.message; erro.classList.remove('hidden'); }
-}
-
-async function acao(path, confirmar){
-  if(confirmar && !confirm(confirmar)) return;
-  await api(path, {method:'POST'});
-  carregar();
-}
-
-// delegação de clique: botões usam data-acao em vez de onclick interpolado
-document.addEventListener('click', e=>{
-  const b = e.target.closest('[data-acao]');
-  if(!b) return;
-  acao(b.dataset.acao, b.dataset.confirm);
-});
-
-function render(d){
-  const v = d.vendas_mes;
-  document.getElementById('subtitulo').textContent = 'Visão do mês atual';
-  document.getElementById('kpi_vendidos').textContent = d.vendidos_mes.quantidade;
-  document.getElementById('kpi_reservados').textContent = d.reservados_mes.quantidade;
-  document.getElementById('kpi_total').textContent = brl(v.valor_total);
-  document.getElementById('kpi_ticket').textContent = brl(v.ticket_medio);
-  document.getElementById('kpi_receber').textContent = brl(d.a_receber.valor);
-  const nAl = (d.radar||[]).length;
-  document.getElementById('kpi_alertas').textContent = nAl;
-  const badge = document.getElementById('badge_radar');
-  if(nAl){ badge.textContent = nAl; badge.classList.remove('hidden'); } else badge.classList.add('hidden');
-
-  // ---- RADAR ----
-  document.getElementById('insight').textContent = d.insight || 'Sem leitura do dia ainda — sai no fechamento.';
-  document.getElementById('radar_qtd').textContent = nAl;
-  const lr = document.getElementById('lista_radar');
-  lr.innerHTML = nAl ? d.radar.map(a=>`<li class="rounded-lg border p-3 ${SEV[a.severidade]||'border-slate-700'}">
-      <div class="flex justify-between gap-2">
-        <span>${SEV_IC[a.severidade]||'•'} <b>${esc(a.titulo)}</b>${a.detalhe?`<br><span class="text-slate-400 text-xs">${esc(a.detalhe)}</span>`:''}</span>
-        <button data-acao="/api/alertas/resolver?titulo=${encodeURIComponent(a.titulo)}" aria-label="Resolver alerta" class="shrink-0 text-xs px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 h-fit">✓ resolver</button>
-      </div></li>`).join('') : '<li class="text-slate-500">✅ Nada aberto agora.</li>';
-
-  document.getElementById('pend_qtd').textContent = (d.pendentes_itens||[]).length;
-  const lp = document.getElementById('lista_pendentes');
-  lp.innerHTML = (d.pendentes_itens||[]).length ? d.pendentes_itens.map(p=>`<li class="rounded-lg border border-slate-700 bg-slate-900/40 p-3">
-      <div class="flex justify-between gap-2 items-start">
-        <span><span class="text-slate-500">[#${esc(p.codigo)}]</span> <b>${esc(p.tipo)}</b> — ${esc(p.resumo)}<br><span class="text-slate-500 text-xs">${esc(p.mensagem)}</span></span>
-        <span class="flex gap-1 shrink-0">
-          <button data-acao="/api/eventos/${encodeURIComponent(p.id)}/confirmar" aria-label="Confirmar" class="text-xs px-2 py-1 rounded bg-emerald-700 hover:bg-emerald-600">✅</button>
-          <button data-acao="/api/eventos/${encodeURIComponent(p.id)}/descartar" data-confirm="Descartar esta pendência?" aria-label="Descartar" class="text-xs px-2 py-1 rounded bg-rose-800 hover:bg-rose-700">❌</button>
-        </span>
-      </div></li>`).join('') : '<li class="text-slate-500">Nada aguardando.</li>';
-
-  const PRIO = {1:'text-rose-400', 2:'text-amber-400', 3:'text-sky-400'};
-  document.getElementById('ligar_qtd').textContent = (d.ligar_hoje||[]).length;
-  lista('lista_ligar', d.ligar_hoje, x=>`<span class="${PRIO[x.prioridade]||''}">●</span> <b>${esc(x.cliente)||'—'}</b> — ${esc(x.motivo)}${x.telefone?` <a href="tel:${esc(x.telefone)}" class="float-right text-indigo-300 underline">${esc(x.telefone)}</a>`:''}`);
-
-  document.getElementById('notas_qtd').textContent = (d.notas||[]).length;
-  lista('lista_notas', d.notas, x=>esc(x.texto));
-
-  // ---- FUNIL ----
-  const f = d.funil||{}; const base = Math.max(f.agendados||0,1);
-  const etapas = [['Agendados',f.agendados,'bg-indigo-600'],['Compareceram',f.compareceram,'bg-sky-600'],['Vendidos',f.vendidos,'bg-emerald-600'],['Entregues',f.entregues,'bg-amber-600']];
-  document.getElementById('funil').innerHTML = etapas.map(([nome,val,cor])=>{
-    const w = Math.round((val||0)/base*100);
-    return `<div><div class="flex justify-between text-xs mb-1"><span>${nome}</span><span class="text-slate-400">${val||0}</span></div>
-      <div class="h-6 rounded bg-slate-700/40"><div class="h-6 rounded ${cor}" style="width:${Math.max(w,3)}%"></div></div></div>`;
-  }).join('');
-
-  const labels = d.ranking.map(x=>x.vendedor), valores = d.ranking.map(x=>x.valor_total);
-  if(chart) chart.destroy();
-  chart = new Chart(document.getElementById('grafRanking'),{
-    type:'bar', data:{labels,datasets:[{data:valores,backgroundColor:'#6366f1',borderRadius:6}]},
-    options:{plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#94a3b8'},grid:{display:false}},y:{ticks:{color:'#94a3b8',callback:v=>'R$ '+(v/1000)+'k'},grid:{color:'#1e293b'}}}}
-  });
-  const a = d.agendamentos;
-  document.getElementById('ag_vieram').textContent = a.compareceram;
-  document.getElementById('ag_faltaram').textContent = a.faltaram;
-  document.getElementById('ag_taxa').textContent = a.taxa_comparecimento + '%';
-  document.getElementById('ag_total').textContent = a.total + ' agendamento(s) · ' + a.sem_info + ' sem confirmação';
-  const cv = d.conversao || {};
-  document.getElementById('conv_taxa').textContent = (cv.taxa_conversao ?? 0) + '%';
-  document.getElementById('conv_det').textContent = (cv.vendidos ?? 0) + '/' + (cv.agendamentos ?? 0) + ' agend.→venda';
-  lista('lista_canais', (d.canais&&d.canais.canais)||[], x=>`${esc(x.canal)} <span class="float-right">${x.quantidade} · ${brl(x.valor_total)}</span>`);
-
-  // ---- FINANCEIRO ----
-  document.getElementById('fin_total').textContent = brl(v.valor_total);
-  document.getElementById('fin_qtd').textContent = v.quantidade + ' venda(s) c/ valor';
-  document.getElementById('fin_receber').textContent = brl(d.a_receber.valor);
-  document.getElementById('fin_receber_qtd').textContent = d.a_receber.quantidade + ' venda(s)';
-  document.getElementById('fin_over').textContent = brl(v.over_total||0);
-  lista('lista_receber', d.a_receber.itens, x=>{
-    const comp = [x.ja_pago?('pago '+brl(x.ja_pago)):'', x.financiado?('financ '+brl(x.financiado)):'', x.troca?('troca '+brl(x.troca)):''].filter(Boolean).join(' · ');
-    return `<div class="flex justify-between"><span>${esc(x.cliente_nome)||'—'} <span class="text-slate-500">${esc(x.veiculo)}</span></span><span class="text-amber-400">${brl(x.a_receber)}</span></div>${comp?`<div class="text-xs text-slate-500">vendido ${brl(x.valor_vendido)} · ${comp}</div>`:''}`;
-  });
-  const mg = d.margem || {};
-  document.getElementById('marg_media').textContent = brl(mg.media_abaixo_da_fipe||0);
-  document.getElementById('marg_qtd').textContent = mg.quantidade||0;
-  lista('lista_margem', (mg.itens||[]), x=>`${esc(x.modelo)||'—'} <span class="float-right text-slate-400">FIPE ${brl(x.fipe)} → ${brl(x.avaliado)}</span>`);
-
-  // ---- ESTOQUE ----
-  document.getElementById('estoque_qtd').textContent = d.estoque.quantidade;
-  lista('lista_estoque', d.estoque.carros, x=>`${esc([x.marca,x.modelo,x.ano].filter(Boolean).join(' '))} <span class="text-emerald-400 float-right">${brl(x.preco_anuncio)}</span>`);
-  document.getElementById('entregas_qtd').textContent = d.entregas.quantidade;
-  lista('lista_entregas', d.entregas.entregas, x=>`${esc(x.veiculo)||'—'} <span class="text-slate-400 float-right">${dm(x.data_entrega)} ${hm(x.horario)}</span><br><span class="text-xs text-slate-500">${esc(x.vendedor)} ${x.observacao?('· '+esc(x.observacao)):''}</span>`);
-
-  const vl = (d.vendas_lista && d.vendas_lista.vendas) || [];
-  document.getElementById('vend_qtd').textContent = d.vendas_lista ? d.vendas_lista.quantidade : 0;
-  document.getElementById('vend_pend').textContent = (d.vendas_lista ? d.vendas_lista.a_entregar : 0) + ' a entregar';
-  document.getElementById('lista_vendidos').innerHTML = vl.length ? vl.map(x=>{
-    const entregue = x.status_entrega === 'entregue';
-    const ent = entregue ? `<span class="text-emerald-400">✅ ${x.data_entrega_real?dm(x.data_entrega_real):'Entregue'}</span>`
-      : `<span class="text-amber-400">⏳ ${x.data_entrega_prevista?dm(x.data_entrega_prevista):'Pendente'}</span>`;
-    const pago = x.status_pagamento === 'pago' ? '<span class="text-emerald-400">pago</span>' : '<span class="text-slate-400">pendente</span>';
-    return `<tr class="border-b border-slate-800 ${entregue?'':'bg-amber-900/10'}">
-      <td class="py-2 pr-3">${esc(x.cliente_nome)||'—'}</td><td class="py-2 pr-3 text-slate-300">${esc([x.modelo,x.versao].filter(Boolean).join(' '))||'—'}</td>
-      <td class="py-2 pr-3">${brl(x.valor_venda)}</td><td class="py-2 pr-3 text-slate-400">${dm(x.data_venda)}</td>
-      <td class="py-2 pr-3">${ent}</td><td class="py-2">${pago}</td></tr>`;
-  }).join('') : '<tr><td colspan="6" class="py-2 text-slate-500">Nenhuma venda</td></tr>';
-
-  const av = (d.avaliacoes && d.avaliacoes.avaliacoes) || [];
-  document.getElementById('aval_qtd').textContent = d.avaliacoes ? d.avaliacoes.quantidade : 0;
-  document.getElementById('lista_aval').innerHTML = av.length ? av.map(x=>`<tr class="border-b border-slate-800">
-    <td class="py-2 pr-3">${esc([x.modelo,x.versao].filter(Boolean).join(' '))||'—'}</td><td class="py-2 pr-3">${esc(x.ano)}</td>
-    <td class="py-2 pr-3">${x.fipe?brl(x.fipe):'—'}</td><td class="py-2 pr-3">${x.valor_pretendido?brl(x.valor_pretendido):'—'}</td>
-    <td class="py-2 pr-3 text-emerald-400 font-semibold">${x.valor_avaliacao?brl(x.valor_avaliacao):'—'}</td>
-    <td class="py-2 pr-3 text-slate-400">${esc(x.carro_interesse)||'—'}</td><td class="py-2 text-slate-400">${esc(x.obs)}</td></tr>`).join('')
-    : '<tr><td colspan="7" class="py-2 text-slate-500">Nenhuma avaliação</td></tr>';
-
-  // ---- RECALLS (Radar) ----
-  const rc = (d.recalls && d.recalls.recalls) || [];
-  document.getElementById('recalls_qtd').textContent = rc.length;
-  lista('lista_recalls', rc, x=>`${esc(x.cliente_nome)||'—'} <span class="text-slate-500">${esc(x.veiculo)} ${esc(x.placa)}</span>${x.motivo?`<span class="float-right text-amber-400">${esc(x.motivo)}</span>`:''}`);
-
-  // ---- METAS (Funil) ----
-  const metas = (d.metas && d.metas.metas) || [];
-  const barra = (pct,cor)=>{const p=Math.min(pct||0,100);return `<div class="h-2 rounded bg-slate-700/50"><div class="h-2 rounded ${cor}" style="width:${p}%"></div></div>`;};
-  document.getElementById('metas').innerHTML = metas.length ? metas.map(m=>{
-    const quem = m.escopo==='loja' ? '🏪 Loja' : '👤 '+esc(m.vendedor);
-    const blocos = [];
-    if(m.meta_vendas) blocos.push(`<div><div class="flex justify-between text-xs"><span>Vendas: ${m.vendas}/${m.meta_vendas}</span><span>${m.pct_vendas??0}%</span></div>${barra(m.pct_vendas,'bg-indigo-500')}</div>`);
-    if(m.meta_faturamento) blocos.push(`<div><div class="flex justify-between text-xs"><span>Faturamento: ${brl(m.faturamento)}/${brl(m.meta_faturamento)}</span><span>${m.pct_faturamento??0}%</span></div>${barra(m.pct_faturamento,'bg-emerald-500')}</div>`);
-    return `<div><p class="font-medium mb-1">${quem}</p><div class="space-y-2">${blocos.join('')||'<span class="text-slate-500 text-xs">sem alvo definido</span>'}</div></div>`;
-  }).join('') : '<p class="text-slate-500">Nenhuma meta definida. Peça no WhatsApp: "define meta de 15 carros e 1.5M esse mês".</p>';
-
-  // ---- GIRO (Estoque) ----
-  const g = d.giro || {};
-  document.getElementById('giro_media').textContent = g.tempo_medio_dias ?? '—';
-  const fx = g.faixas || {};
-  document.getElementById('giro_0').textContent = fx['0-15']||0;
-  document.getElementById('giro_1').textContent = fx['16-30']||0;
-  document.getElementById('giro_2').textContent = fx['31-60']||0;
-  document.getElementById('giro_3').textContent = fx['60+']||0;
-  lista('lista_giro', (g.mais_parados||[]).slice(0,8), x=>`${esc(x.carro)} <span class="float-right ${x.dias>30?'text-rose-400':'text-slate-400'}">${x.dias}d · ${esc(x.status)}</span>`);
-
-  // ---- META ADS (Financeiro) — no auto-refresh, não sobrescreve o período escolhido ----
-  if(document.getElementById('ma_periodo').value === 'semana') renderMeta(d.meta_ads, d.meta_roas, null);
-
-  const ts = new Date().toLocaleString('pt-BR');
-  document.getElementById('atualizado').textContent = ts;
-  document.getElementById('atualizado_m').textContent = ts;
-}
-
-function lista(id, itens, fmt){
-  const el = document.getElementById(id);
-  el.innerHTML = (itens && itens.length) ? itens.map(x=>`<li class="py-2">${fmt(x)}</li>`).join('') : '<li class="py-2 text-slate-500">Nada por aqui</li>';
-}
-
-const MA_ROTULO = {hoje:'hoje', ontem:'ontem', semana:'7 dias', '30d':'30 dias', mes:'este mês'};
-
-function renderMeta(ma, ro, campanhas){
-  const box=document.getElementById('meta_ads_box'), off=document.getElementById('meta_ads_off'),
-        load=document.getElementById('meta_ads_load');
-  load.classList.add('hidden');
-  if(ma && !ma.erro){
-    box.classList.remove('hidden'); off.classList.add('hidden');
-    document.getElementById('ma_gasto').textContent = brl(ma.gasto);
-    document.getElementById('ma_leads').textContent = ma.leads;
-    document.getElementById('ma_cpl').textContent = ma.custo_por_lead?brl(ma.custo_por_lead):'—';
-    document.getElementById('ma_conversas').textContent = ma.conversas;
-    ro = ro||{};
-    const per = MA_ROTULO[document.getElementById('ma_periodo').value]||'';
-    document.getElementById('ma_roas').textContent = (ro.roas!=null)
-      ? `ROAS tráfego: ${ro.roas}x · ${ro.vendas_trafego||0} venda(s) · custo/venda ${ro.custo_por_venda?brl(ro.custo_por_venda):'—'}`
-      : 'Marque o canal "Tráfego" nas vendas pra ver ROAS.';
-    if(Array.isArray(campanhas)) lista('ma_campanhas', campanhas, c=>`${esc(c.campanha)||'—'} <span class="float-right text-slate-400">${brl(c.gasto)} · ${c.leads||0} lead(s)${c.custo_por_lead?(' · CPL '+brl(c.custo_por_lead)):''}</span>`);
-    else document.getElementById('ma_campanhas').innerHTML = '';
-  } else {
-    box.classList.add('hidden'); off.classList.remove('hidden');
-    off.textContent = ma && ma.erro ? ma.erro : 'Meta Ads não conectado.';
-  }
-}
-
-async function carregarMeta(){
-  const periodo = document.getElementById('ma_periodo').value;
-  document.getElementById('meta_ads_box').classList.add('hidden');
-  document.getElementById('meta_ads_off').classList.add('hidden');
-  document.getElementById('meta_ads_load').classList.remove('hidden');
-  try{
-    const r = await api('/api/meta_ads?periodo='+periodo);
-    const d = await r.json();
-    renderMeta(d.resumo, d.roas, d.campanhas);
-  }catch(e){ renderMeta({erro:'Não consegui falar com o Meta agora.'}); }
-}
-
-// ===== EQUIPE: semana de segunda a domingo =====
-let semanaAtras = 0, pedidoEquipe = 0;
+// ===== período =====
+let tipo = le('sb_periodo')==='mes' ? 'mes' : 'semana', atras = 0, filtro = 'todas';
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-function limites(atras){
-  const seg = new Date(); seg.setHours(12,0,0,0);
-  seg.setDate(seg.getDate() - (seg.getDay()+6)%7 - 7*atras);
-  const dom = new Date(seg); dom.setDate(seg.getDate()+6);
-  return [iso(seg), iso(dom)];
+const mais = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const hoje = () => { const d = new Date(); d.setHours(12,0,0,0); return d; };
+function limites(n){
+  const h = hoje();
+  if(tipo==='semana'){ const s = mais(h, -(h.getDay()+6)%7-7*n); return [s, mais(s,6)]; }
+  return [new Date(h.getFullYear(), h.getMonth()-n, 1, 12), new Date(h.getFullYear(), h.getMonth()-n+1, 0, 12)];
 }
-function semana(passo){ semanaAtras = Math.max(0, semanaAtras - passo); carregarEquipe(); }
+// período em andamento compara só até o mesmo ponto do anterior
+function comparado(){
+  const [a,b] = limites(atras+1);
+  if(atras) return [a,b];
+  const c = mais(a, Math.round((hoje()-limites(0)[0])/864e5));
+  return [a, c<b ? c : b];
+}
 
-async function carregarEquipe(){
-  const vez = ++pedidoEquipe, corpo = document.getElementById('eq_corpo');
-  const [ini, fim] = limites(semanaAtras);
-  document.getElementById('eq_periodo').textContent = `${semanaAtras===0?'Esta semana · ':''}${dm(ini)} a ${dm(fim)}`;
-  document.getElementById('eq_prox').disabled = semanaAtras===0;
-  corpo.innerHTML = '<p class="text-slate-400 text-sm">Carregando…</p>';
-  const busca = async ([a,b]) => {
-    const r = await api(`/api/metricas?setores=desempenho&inicio=${a}&fim=${b}`);
-    if(!r.ok) throw new Error(r.status===401 ? 'Token inválido. Recarregue a página.' : 'Não consegui carregar a semana. Tente de novo.');
-    return (await r.json()).desempenho;
-  };
+// ===== dados =====
+let D = {}, geral = null, vez = 0;
+const PAGS_PERIODO = ['geral','vendedores','sdrs','agenda','canais'];
+const pag = () => T[location.hash.slice(1)] ? location.hash.slice(1) : 'geral';
+const chave = () => tipo+atras;
+async function carregar(novo){
+  if(!tok) return pedirToken();
+  const eu = ++vez, p = pag();
+  $('erro').hidden = true;
+  moldura();
+  const k = chave();
   try{
-    const [d, ant] = await Promise.all([busca([ini,fim]), busca(limites(semanaAtras+1))]);
-    if(vez===pedidoEquipe) corpo.innerHTML = telaEquipe(d, ant);
-  }catch(e){ if(vez===pedidoEquipe) corpo.innerHTML = `<p class="text-rose-300 text-sm">${esc(e.message)}</p>`; }
+    if(PAGS_PERIODO.includes(p) && (novo || !D[k])){
+      if(!D[k]) $('tela').innerHTML = '<p class="mut card">Carregando…</p>';
+      const busca = async ([a,b],s) => (await api(`/api/metricas?setores=${s}&inicio=${iso(a)}&fim=${iso(b)}`)).desempenho;
+      const [d,ant] = await Promise.all([busca(limites(atras),'desempenho,painel'), busca(comparado(),'desempenho')]);
+      D[k] = {d, ant};
+    }
+    if(p!=='sdrs' && p!=='agenda' && p!=='canais' && (novo || !geral)){
+      if(!PAGS_PERIODO.includes(p) && !geral) $('tela').innerHTML = '<p class="mut card">Carregando…</p>';
+      geral = await api('/api/metrics');
+    }
+    if(eu===vez) desenhar();
+  }catch(e){ if(eu===vez && tok){ $('erro').textContent = e.message; $('erro').hidden = false; if(!D[k]) $('tela').innerHTML = ''; } }
 }
 
-const pct = v => v==null ? '—' : String(v).replace('.',',')+'%';
-function tabela(titulo, nota, colunas, linhas){
-  const th = colunas.map((c,i)=>`<th class="py-2 px-2 font-medium whitespace-nowrap ${i?'text-right':'text-left sticky left-0 bg-slate-800'}">${c[0]}</th>`).join('');
-  const tr = linhas.map(l=>`<tr class="border-t border-slate-700">${colunas.map((c,i)=>`<td class="py-2 px-2 whitespace-nowrap ${i?'text-right tabular-nums':'font-medium sticky left-0 bg-slate-800'}">${c[1](l)}</td>`).join('')}</tr>`).join('');
-  return `<section class="bg-slate-800 rounded-xl p-4 border border-slate-700 mb-4"><h2 class="font-semibold">${titulo}</h2>
-    <p class="text-slate-400 text-xs mb-2">${nota}</p><div class="overflow-x-auto"><table class="w-full text-sm">
-    <thead class="text-slate-400 text-xs"><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div></section>`;
-}
-const alerta = n => n ? `<span class="text-amber-400 font-semibold">${n}</span>` : '0';
+// ===== peças =====
+const dif = (a,b,pontos) => {
+  if(a==null || b==null || (!pontos && !b)) return '';
+  const x = pontos ? a-b : 100*(a-b)/b, t = Math.abs(x).toFixed(0);
+  return t==='0' ? 'igual ao anterior' : `<span class="${x>0?'up':'dn'}">${x>0?'▲':'▼'} ${t}${pontos?(t==='1'?' ponto':' pontos'):'%'}</span> vs. anterior`;
+};
+const kpi = (n,v,d,um) => `<div class="card k${um?' um':''}"><span class="mut">${n}</span><b>${v}</b><div class="mut">${d||'&nbsp;'}</div></div>`;
+const card = (c,t,n,h) => `<section class="card ${c}"><div class="cab"><h2>${t}</h2><span class="mut">${n||''}</span></div>${h}</section>`;
+const barras = L => { const m = Math.max(1,...L.map(x=>x[1])); return L.length ? `<div class="hb">${L.map(([n,v,t])=>`<div><div class="l"><span>${esc(n)}</span><b>${t??v}</b></div><div class="tr"><i style="width:${100*v/m}%"></i></div></div>`).join('')}</div>` : vazio; };
+const vazio = '<p class="mut">Nada por aqui.</p>';
+const tabela = (C,L) => L.length ? `<div class="scroll"><table><thead><tr>${C.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${L.map(l=>`<tr>${C.map(c=>`<td>${c[1](l)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : vazio;
+const lista = (L,f) => L && L.length ? `<ul class="lst">${L.map(x=>`<li>${f(x)}</li>`).join('')}</ul>` : vazio;
+const falta = n => n ? `<span class="wa">${n}</span>` : '0';
+const par = (a,b) => `<span class="${a===b?'':'dn'}">${a} / ${b}</span>`;
+const metaDe = nome => ((geral&&geral.metas&&geral.metas.metas)||[]).find(m => nome ? m.vendedor===nome : m.escopo==='loja');
+const PEDE_META = 'Para definir, mande no WhatsApp do agente: "meta de 30 vendas este mês" ou "meta do Fulano 8 vendas".';
+const semTaxa = l => l.comparecimento_pct==null && l.sem_resultado ? '<span class="wa">falta resposta</span>' : '';
 
-function telaEquipe(d, ant){
-  const l = d.loja, a = ant.loja;
-  const bloco = (nome, v, antes) => `<div class="bg-slate-800 rounded-xl p-3 border border-slate-700">
-    <p class="text-slate-400 text-xs">${nome}</p><p class="text-xl font-bold">${v}</p><p class="text-slate-500 text-xs">antes: ${antes}</p></div>`;
-  const topo = `<section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 mb-4">
-    ${bloco('Vendas', l.vendas, a.vendas)}${bloco('Faturamento', brl(l.faturamento), brl(a.faturamento))}
-    ${bloco('Desconto médio', pct(l.desconto_pct), pct(a.desconto_pct))}
-    ${bloco('Visitas marcadas', l.agendamentos, a.agendamentos)}
-    ${bloco('Comparecimento', pct(l.comparecimento_pct), pct(a.comparecimento_pct))}
-    ${bloco('Sem resultado', alerta(l.sem_resultado), a.sem_resultado)}</section>`;
-  const aviso = l.sem_resultado ? `<p class="rounded-lg border border-amber-600/60 bg-amber-900/20 p-3 text-sm mb-4">
-    ${l.sem_resultado} de ${l.agendamentos} visitas marcadas já passaram e ninguém disse no que deu. Comparecimento e conversão só aparecem quando pelo menos metade tem resposta.</p>` : '';
-  const vend = tabela('Vendedores', 'Visita conta no dia marcado. Conversão = compraram ÷ vieram.', [
-    ['Vendedor', p=>esc(p.nome)], ['Vendas', p=>p.vendas], ['Faturamento', p=>brl(p.faturamento)],
-    ['Ticket', p=>p.ticket_medio==null?'—':brl(p.ticket_medio)], ['Desconto', p=>pct(p.desconto_pct)],
-    ['Visitas', p=>p.agendamentos], ['Vieram', p=>p.vieram], ['Faltaram', p=>p.nao_vieram],
-    ['Sem resultado', p=>alerta(p.sem_resultado)], ['Conversão', p=>pct(p.conversao_pct)], ['Avaliações', p=>p.avaliacoes]], d.vendedores);
-  const sdr = tabela('SDRs', 'Leads, agendamentos, visitas e vendas são o que cada SDR declarou no relatório do dia. As colunas "no grupo" são o que o agente conferiu.', [
-    ['SDR', s=>esc(s.nome)], ['Relatórios', s=>s.relatorios], ['Leads', s=>s.leads], ['Agendamentos', s=>s.declarou.agendamentos],
-    ['Taxa', s=>pct(s.agendamento_pct)], ['Visitas', s=>s.declarou.visitas], ['Vendas', s=>s.declarou.vendas],
-    ['Fichas no grupo', s=>s.fichas], ['Vieram no grupo', s=>s.grupo.vieram], ['Sem resultado', s=>alerta(s.grupo.sem_resultado)],
-    ['Vendas no grupo', s=>s.vendas_confirmadas]], d.sdrs);
-  const nomes = [...new Set([...Object.keys(d.canais.agendamentos), ...Object.keys(d.canais.vendas)])];
-  const canais = nomes.length ? tabela('Canais', 'De onde vieram as visitas marcadas e as vendas da semana.', [
-    ['Canal', c=>esc(c)], ['Visitas marcadas', c=>d.canais.agendamentos[c]||0], ['Vendas', c=>d.canais.vendas[c]||0]], nomes) : '';
-  const cobrar = d.sem_resultado.length ? tabela('Falta dizer no que deu', 'O vendedor responde na ficha do grupo: veio, não veio, remarcou para dd/mm ou comprou.', [
-    ['Cliente', x=>esc(x.cliente||'?')], ['Dia', x=>dm(x.dia)], ['Carro', x=>esc(x.carro||'—')],
-    ['Vendedor', x=>esc(x.vendedor)], ['SDR', x=>esc(x.sdr||'—')]], d.sem_resultado) : '';
-  return topo + aviso + vend + sdr + cobrar + canais;
+// ===== páginas =====
+const T = {
+geral: ['Visão geral', ({d,ant}) => {
+  const l = d.loja, a = ant.loja, S = d.semanas, m = Math.max(1,...S.map(x=>x.faturamento)), meta = metaDe(), lido = d.sdrs.reduce((t,s)=>t+s.leads,0);
+  const mg = meta && meta.meta_vendas ? `<div class="gauge"><svg viewBox="0 0 200 112" role="img" aria-label="${meta.vendas} de ${meta.meta_vendas} vendas"><path d="M16 100A84 84 0 0 1 184 100" fill="none" stroke="var(--bg)" stroke-width="20" stroke-linecap="round"/>${meta.vendas?`<path d="M16 100A84 84 0 0 1 184 100" fill="none" stroke="var(--ac)" stroke-width="20" stroke-linecap="round" pathLength="100" stroke-dasharray="${Math.min(100,100*meta.vendas/meta.meta_vendas)} 200"/>`:''}</svg><b>${meta.vendas}</b><p class="mut">${meta.vendas>=meta.meta_vendas?'meta batida':'de '+meta.meta_vendas+' vendas'}</p></div>` : `<p class="mut">Nenhuma meta de vendas definida. ${PEDE_META}</p>`;
+  const mf = meta && meta.meta_faturamento ? `<dl class="par"><div><dt>Faturamento</dt><dd>${mil(meta.faturamento)} de ${mil(meta.meta_faturamento)}</dd></div></dl>` : '';
+  return kpi('Vendas',l.vendas,dif(l.vendas,a.vendas),1)+kpi('Faturamento',mil(l.faturamento),dif(l.faturamento,a.faturamento))
+   +kpi('Clientes que vieram',l.vieram,semTaxa(l)||dif(l.vieram,a.vieram))+kpi('Conversão da visita',pct(l.conversao_pct),semTaxa(l)||dif(l.conversao_pct,a.conversao_pct,1))
+   +(l.sem_resultado?`<div class="aviso"><span><b>${l.sem_resultado} de ${l.agendamentos} visitas passaram e ninguém disse no que deu.</b></span><a href="#agenda" data-f="sem">Marcar resultado</a></div>`:'')
+   +card('s8','Faturamento por semana',S.length>1?'desde '+dm(S[0].inicio):'',`<div class="dica" id="dica" aria-live="polite"></div><div class="bars">${S.map((x,i)=>`<button data-b="${i}" aria-label="Semana de ${dm(x.inicio)}: ${brl(x.faturamento)}, ${x.vendas} vendas"><i style="height:${x.faturamento?Math.max(1,96*x.faturamento/m):0}%"></i></button>`).join('')}</div><div class="eixo${S.length>6?' m':''}">${S.map(x=>`<span>${dm(x.inicio)}</span>`).join('')}</div>`)
+   +card('s4','Meta do mês','',mg+mf)
+   +card('s6','Do lead à venda','leads são os declarados pelos SDRs',barras([['Leads atendidos',lido],['Visitas marcadas',l.agendamentos],['Clientes que vieram',l.vieram],['Compraram na visita',l.compraram]]))
+   +card('s6','Ranking de vendedores','por vendas',barras(d.vendedores.filter(v=>v.vendas).map(v=>[v.nome,v.vendas,`${v.vendas} · ${mil(v.faturamento)}`])))
+   +(geral?card('','Leitura do dia','',`<p class="txt">${esc(geral.insight||'Ainda não saiu. Ela é feita no fechamento do dia.')}</p>`):'');
+}],
+vendedores: ['Vendedores', ({d}) => {
+  const V = d.vendedores, comMeta = V.filter(v=>(metaDe(v.nome)||{}).meta_vendas);
+  return (comMeta.length ? comMeta.map(v=>{ const m = metaDe(v.nome); return `<div class="card vend"><span class="av" aria-hidden="true">${esc(v.nome.slice(0,2))}</span><b>${esc(v.nome)}</b><p class="q">${m.vendas} <span class="mut">de ${m.meta_vendas} no mês</span></p><div class="tr"><i style="width:${Math.min(100,100*m.vendas/m.meta_vendas)}%"></i></div><p class="mut">${m.vendas>=m.meta_vendas?'Meta batida':'Faltam '+(m.meta_vendas-m.vendas)}</p></div>`; }).join('') : `<div class="aviso"><span>Nenhuma meta por vendedor. ${PEDE_META}</span></div>`)
+   +card('','Vendas por vendedor','',tabela([['Vendedor',x=>esc(x.nome)],['Vendas',x=>x.vendas],['Faturamento',x=>brl(x.faturamento)],['Ticket médio',x=>brl(x.ticket_medio)],['Desconto',x=>pct(x.desconto_pct)]],V))
+   +card('','Visitas por vendedor','conversão = compraram ÷ vieram',tabela([['Vendedor',x=>esc(x.nome)],['Visitas',x=>x.agendamentos],['Vieram',x=>x.vieram],['Faltaram',x=>x.nao_vieram],['Comparecimento',x=>pct(x.comparecimento_pct)],['Conversão',x=>pct(x.conversao_pct)],['Com resposta',x=>pct(x.com_resposta_pct)],['Sem resultado',x=>falta(x.sem_resultado)]],V))
+   +card('','Negociação e entrega','retorno só existe em venda financiada',tabela([['Vendedor',x=>esc(x.nome)],['Financiadas',x=>de(x.financiadas,x.vendas)],['Com troca',x=>de(x.com_troca,x.vendas)],['Retorno preenchido',x=>de(x.financiadas_com_retorno,x.financiadas)],['Over preenchido',x=>de(x.com_over,x.vendas)],['Over',x=>x.com_over?brl(x.over):'—'],['Dias até entregar',x=>num(x.dias_ate_entrega)],['A entregar',x=>x.a_entregar]],V.filter(x=>x.vendas)))
+   +card('','Avaliações de usado','pedidas pelo vendedor no período',tabela([['Vendedor',x=>esc(x.nome)],['Pedidas',x=>x.avaliacoes],['Tempo até o valor',x=>x.minutos_ate_valor==null?'—':Math.round(x.minutos_ate_valor)+' min'],['Viraram negócio',x=>x.avaliacoes_fechadas]],V.filter(x=>x.avaliacoes)))
+   +card('','Vendas do período','',tabela([['Carro',x=>esc(x.carro)],['Dia',x=>dm(x.dia)],['Vendedor',x=>esc(x.vendedor)],['Canal',x=>esc(x.canal)],['Tabela',x=>brl(x.tabela)],['Vendido por',x=>brl(x.valor)],['Retorno',x=>x.financiada?(x.retorno?esc(x.retorno):'<span class="wa">falta</span>'):'—'],['Over',x=>esc(x.over||'—')]],d.vendas));
+}],
+sdrs: ['SDRs', ({d,ant}) => {
+  const S = d.sdrs, soma = (x,f) => x.sdrs.reduce((t,s)=>t+f(s),0), c = [...new Set(S.flatMap(s=>Object.keys(s.canais)))], l = d.loja, a = ant.loja, ld = s=>s.leads, vd = s=>s.vendas_confirmadas;
+  return kpi('Leads atendidos',soma(d,ld),dif(soma(d,ld),soma(ant,ld)),1)+kpi('Visitas marcadas',l.agendamentos,'no período inteiro')+kpi('Comparecimento',pct(l.comparecimento_pct),semTaxa(l)||dif(l.comparecimento_pct,a.comparecimento_pct,1))+kpi('Vendas geradas',soma(d,vd),dif(soma(d,vd),soma(ant,vd))||'ligadas a um agendamento')
+   +card('s6','Visitas marcadas','fichas no grupo',barras(S.map(s=>[s.nome,s.grupo.agendamentos])))+card('s6','Vendas geradas','venda ligada ao agendamento',barras(S.map(s=>[s.nome,s.vendas_confirmadas])))
+   +card('','O que cada SDR declarou','relatório do dia; taxa = agendamentos ÷ leads',tabela([['SDR',s=>esc(s.nome)],['Relatórios',s=>s.relatorios],['Leads',s=>s.leads],['Agendamentos',s=>s.declarou.agendamentos],['Taxa',s=>pct(s.agendamento_pct)],['Negociações',s=>s.declarou.negociacao],['Visitas',s=>s.declarou.visitas],['Vendas',s=>s.declarou.vendas]],S))
+   +card('','O que está no grupo','conferido nas fichas de agendamento',tabela([['SDR',s=>esc(s.nome)],['Fichas enviadas',s=>s.fichas],['Visitas no período',s=>s.grupo.agendamentos],['Vieram',s=>s.grupo.vieram],['Faltaram',s=>s.grupo.nao_vieram],['Comparecimento',s=>pct(s.grupo.comparecimento_pct)],['Sem resultado',s=>falta(s.grupo.sem_resultado)],['Vendas geradas',s=>s.vendas_confirmadas]],S))
+   +card('','Declarado / conferido','em vermelho quando não bate',tabela([['SDR',s=>esc(s.nome)],['Vieram',s=>par(s.declarou.visitas,s.grupo.vieram)],['Vendas',s=>par(s.declarou.vendas,s.vendas_confirmadas)]],S.filter(s=>s.relatorios))+`<p class="mut" style="margin-top:10px">Enquanto houver visita sem resultado, o conferido fica menor que o real.</p>`)
+   +card('','Visitas marcadas por canal','',tabela([['SDR',s=>esc(s.nome)],...c.map(k=>[esc(k),s=>s.canais[k]||0])],c.length?S:[]));
+}],
+agenda: ['Agenda', ({d}) => {
+  const L = d.visitas, h = iso(hoje()), sem = v=>v.sem_resultado, prox = v=>v.dia>=h&&['aguardando_retorno','retorno','confirmado','remarcado'].includes(v.status), F = [['todas','Todas',()=>true],['sem','Sem resultado',sem],['prox','Ainda vão acontecer',prox]], ver = L.filter(F.find(f=>f[0]===filtro)[2]);
+  return card('','Visitas','ao marcar, os números recalculam',`<div class="seg" style="margin-bottom:10px;max-width:520px" role="group" aria-label="Filtro">${F.map(([k,t,f])=>`<button data-f="${k}" aria-pressed="${filtro===k}">${t} (${L.filter(f).length})</button>`).join('')}</div>
+   ${ver.length?ver.map(linhaVisita).join(''):'<p class="mut">Nenhuma visita aqui.</p>'}<p class="mut" style="margin-top:12px">"Comprou" fecha a visita. A venda em si continua entrando pelo Resumo de Venda no grupo. Marcou errado? Escolha outro resultado ou mande "desfaz" no WhatsApp do agente.</p>`);
+}],
+canais: ['Canais e carros', ({d}) => {
+  const C = d.canais, col = n => [[n,x=>esc(x.nome)],['Visitas',x=>x.agendamentos],['Vieram',x=>x.vieram],['Conversão',x=>pct(x.conversao_pct)],['Sem resultado',x=>falta(x.sem_resultado)],['Vendas',x=>x.vendas]], ord = k => C.filter(x=>x[k]).map(x=>[x.nome,x[k]]).sort((a,b)=>b[1]-a[1]);
+  return card('s6','Vendas por canal','no período',barras(ord('vendas')))+card('s6','Visitas por canal','no período',barras(ord('agendamentos')))
+   +card('','Resultado por canal','',tabela([...col('Canal'),['Faturamento',x=>brl(x.faturamento)],['Ticket médio',x=>brl(x.ticket_medio)]],C))
+   +card('','Carros mais procurados','visitas marcadas ao lado do que vendeu',tabela(col('Carro'),d.carros));
+}],
+radar: ['Radar', () => {
+  const g = geral, IC = {critico:'dn',aviso:'wa',info:'mut'}, SV = {critico:'Crítico',aviso:'Atenção',info:'Aviso'}, rc = (g.recalls&&g.recalls.recalls)||[];
+  return card('',`Alertas abertos (${g.radar.length})`,'',lista(g.radar,a=>`<div><span class="${IC[a.severidade]||'mut'}">${SV[a.severidade]||''}</span> <b>${esc(a.titulo)}</b><br><span class="mut">${esc(a.detalhe)}</span></div><button class="bt" data-acao="/api/alertas/resolver?titulo=${encodeURIComponent(a.titulo)}">Resolver</button>`))
+   +card('',`Aguardando sua confirmação (${g.pendentes_itens.length})`,'',lista(g.pendentes_itens,p=>`<div><b>${esc(p.tipo)}</b> ${esc(p.resumo)}<br><span class="mut">#${esc(p.codigo)} ${esc(p.mensagem)}</span></div><div><button class="bt" data-acao="/api/eventos/${encodeURIComponent(p.id)}/confirmar">Confirmar</button> <button class="bt" data-acao="/api/eventos/${encodeURIComponent(p.id)}/descartar" data-confirm="Descartar esta pendência?">Descartar</button></div>`))
+   +card('s6',`Ligar hoje (${g.ligar_hoje.length})`,'',lista(g.ligar_hoje,x=>`<div><b>${esc(x.cliente||'—')}</b><br><span class="mut">${esc(x.motivo)}</span></div>${x.telefone?`<a href="tel:${esc(x.telefone)}">${esc(x.telefone)}</a>`:'<span></span>'}`))
+   +card('s6',`Recalls em aberto (${rc.length})`,'',lista(rc,x=>`<div><b>${esc(x.veiculo||'—')}</b> ${esc(x.placa)}<br><span class="mut">${esc(x.cliente_nome)}</span></div><span class="wa">${esc(x.motivo)}</span>`))
+   +card('',`Anotações (${g.notas.length})`,'',lista(g.notas,x=>`<span>${esc(x.texto)}</span>`));
+}],
+financeiro: ['Financeiro', () => {
+  const g = geral, v = g.vendas_mes, r = g.a_receber, mg = g.margem||{};
+  return kpi('Faturamento do mês',mil(v.valor_total||0),`${v.quantidade} vendas com valor`,1)+kpi('Ticket médio',mil(v.ticket_medio||0))+kpi('A receber',mil(r.valor||0),`${r.quantidade} ${r.quantidade===1?'venda':'vendas'}`)+kpi('Over do mês',brl(v.over_total||0))
+   +card('','Meta Ads','',`<label class="mut" for="ma_periodo">Período</label><select id="ma_periodo" style="max-width:240px;display:block;margin:4px 0 14px">${[['hoje','Hoje'],['ontem','Ontem'],['semana','Últimos 7 dias'],['30d','Últimos 30 dias'],['mes','Este mês']].map(([k,t])=>`<option value="${k}"${k==='semana'?' selected':''}>${t}</option>`).join('')}</select><div id="ma">${telaMeta(g.meta_ads,g.meta_roas)}</div>`)
+   +card('','A receber','',lista(r.itens,x=>`<div><b>${esc(x.cliente_nome||'—')}</b> ${esc(x.veiculo)}<br><span class="mut">vendido ${brl(x.valor_vendido)}${x.ja_pago?', pago '+brl(x.ja_pago):''}${x.financiado?', financiado '+brl(x.financiado):''}${x.troca?', troca '+brl(x.troca):''}</span></div><b>${brl(x.a_receber)}</b>`))
+   +card('','Avaliações abaixo da FIPE',`média de ${brl(mg.media_abaixo_da_fipe||0)} em ${mg.quantidade||0} avaliações`,lista((mg.itens||[]).filter(x=>x.fipe&&x.avaliado),x=>`<b>${esc(x.modelo||'—')}</b><span>FIPE ${brl(x.fipe)}, avaliado ${brl(x.avaliado)}</span>`));
+}],
+estoque: ['Estoque', () => {
+  const g = geral, gi = g.giro||{}, fx = gi.faixas||{}, vl = (g.vendas_lista||{}), av = (g.avaliacoes&&g.avaliacoes.avaliacoes)||[];
+  return card('s6','Dias parado no estoque',`média de ${gi.tempo_medio_dias??'—'} dias`,barras([['0 a 15 dias',fx['0-15']||0],['16 a 30 dias',fx['16-30']||0],['31 a 60 dias',fx['31-60']||0],['Mais de 60 dias',fx['60+']||0]]))
+   +card('s6','Mais parados','',lista((gi.mais_parados||[]).slice(0,8),x=>`<span>${esc(x.carro)}</span><b class="${x.dias>30?'dn':''}">${x.dias} dias</b>`))
+   +card('s6',`Carros a anunciar (${g.estoque.quantidade})`,'',lista(g.estoque.carros,x=>`<span>${esc([x.marca,x.modelo,x.ano].filter(Boolean).join(' '))}</span><b>${brl(x.preco_anuncio)}</b>`))
+   +card('s6',`Próximas entregas (${g.entregas.quantidade})`,'',lista(g.entregas.entregas,x=>`<div><b>${esc(x.veiculo||'—')}</b><br><span class="mut">${esc(x.vendedor)} ${esc(x.observacao)}</span></div><span>${dm(x.data_entrega)} ${esc((x.horario||'').slice(0,5))}</span>`))
+   +card('',`Carros vendidos (${vl.quantidade||0})`,`${vl.a_entregar||0} a entregar`,tabela([['Cliente',x=>esc(x.cliente_nome||'—')],['Carro',x=>esc([x.modelo,x.versao].filter(Boolean).join(' ')||'—')],['Valor',x=>brl(x.valor_venda)],['Venda',x=>dm(x.data_venda)],['Entrega',x=>x.status_entrega==='entregue'?`<span class="up">entregue ${x.data_entrega_real?dm(x.data_entrega_real):''}</span>`:`<span class="wa">${x.data_entrega_prevista?'prevista '+dm(x.data_entrega_prevista):'sem data'}</span>`],['Pagamento',x=>x.status_pagamento==='pago'?'<span class="up">pago</span>':'pendente']],vl.vendas||[]))
+   +card('',`Avaliações do mês (${av.length})`,'',tabela([['Carro',x=>esc([x.modelo,x.versao].filter(Boolean).join(' ')||'—')],['Ano',x=>esc(x.ano)],['FIPE',x=>x.fipe?brl(x.fipe):'—'],['Cliente pensa',x=>x.valor_pretendido?brl(x.valor_pretendido):'—'],['Avaliado',x=>x.valor_avaliacao?brl(x.valor_avaliacao):'—'],['Interesse',x=>esc(x.carro_interesse||'—')]],av));
+}],
+mais: ['Mais', () => `<div class="mais">${['canais','radar','financeiro','estoque'].map(k=>`<a href="#${k}">${T[k][0]}</a>`).join('')}</div>`],
+};
+const RES = {aguardando_retorno:'Sem resultado',compareceu:'Veio, não comprou',vendido:'Comprou',nao_veio:'Não veio',remarcado:'Remarcou',cancelado:'Cancelou',negociando:'Veio, negociando',reservado:'Reservou'};
+const OUTROS = {retorno:'Respondeu, sem resultado',confirmado:'Confirmou'};
+function linhaVisita(v){
+  const op = {...(OUTROS[v.status]?{[v.status]:OUTROS[v.status]}:{}), ...RES};
+  if(v.dia>=iso(hoje())) op.aguardando_retorno = 'Marcada';
+  const hora = v.horario && v.horario.length<=8 ? v.horario : '';
+  return `<div class="vis"><div><b>${dm(v.dia)}</b><span class="mut">${esc(hora)}</span></div><div><b>${esc(v.cliente||'—')}</b><span class="mut">${esc(v.carro||'—')}</span></div><div><span>${esc(v.vendedor)}</span><br><span class="mut">SDR ${esc(v.sdr||'—')}, ${esc(v.canal)}</span></div>
+   <div class="r"><select data-v="${esc(v.id)}" data-era="${esc(v.status)}" class="${v.sem_resultado?'sem':esc(v.status)}" aria-label="Resultado da visita de ${esc(v.cliente||'cliente')}">${Object.entries(op).map(([k,t])=>`<option value="${k}"${k===v.status?' selected':''}>${t}</option>`).join('')}</select></div></div>`;
+}
+function telaMeta(ma, ro, campanhas){
+  if(!ma || ma.erro) return `<p class="mut">${esc(ma&&ma.erro||'Meta Ads não conectado.')}</p>`;
+  ro = ro||{};
+  return `<dl class="par" style="margin:0">${[['Gasto',brl(ma.gasto)],['Leads',ma.leads],['Custo por lead',ma.custo_por_lead?brl(ma.custo_por_lead):'—'],['Conversas',ma.conversas],['Retorno sobre o gasto (tráfego)',ro.roas!=null?num(ro.roas)+'x':'—'],['Custo por venda',ro.custo_por_venda?brl(ro.custo_por_venda):'—']].map(([n,v])=>`<div><dt>${n}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`
+   +(campanhas?lista(campanhas,c=>`<span>${esc(c.campanha||'—')}</span><span class="mut">${brl(c.gasto)}, ${c.leads||0} leads</span>`):'');
 }
 
-carregar();
-setInterval(carregar, 60000);  // auto-refresh a cada 60s
+// ===== moldura e desenho =====
+const IC = {geral:'M4 13h6V4H4zM14 20h6V4h-6zM4 20h6v-3H4z',vendedores:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-5 8-5s7 1 8 5',sdrs:'M5 4h4l2 5-3 2c1 3 3 5 6 6l2-3 4 2v4c-8 1-16-8-15-16z',agenda:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',canais:'M4 12h4l3-7 4 14 2-7h3',radar:'M12 4l9 16H3zM12 10v4M12 17v.1',financeiro:'M4 7h16v12H4zM4 11h16M15 15h2',estoque:'M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v3M17 16v3',mais:'M5 12h.1M12 12h.1M19 12h.1'};
+const CURTO = {geral:'Geral',vendedores:'Equipe'}, SO_PC = ['canais','radar','financeiro','estoque'];
+function moldura(){
+  const p = pag();
+  if(atras<0 && p!=='agenda') atras = 0;
+  const [a,b] = limites(atras), cel = matchMedia('(max-width:760px)').matches, al = geral ? geral.radar.length : 0;
+  $('tit').textContent = T[p][0];
+  $('per').hidden = !PAGS_PERIODO.includes(p);
+  $('sub').textContent = PAGS_PERIODO.includes(p) ? `${dm(iso(a))} a ${dm(iso(b))}${atras?'':tipo==='mes'?', este mês':', esta semana'}` : p==='mais' ? '' : 'mês atual';
+  $('depois').disabled = atras<=(p==='agenda' ? -4 : 0);  // só a agenda olha pra frente
+  document.querySelectorAll('[data-tipo]').forEach(x=>x.setAttribute('aria-pressed', x.dataset.tipo===tipo));
+  $('nav').innerHTML = Object.keys(T).map(k=>`<a href="#${k}" class="${SO_PC.includes(k)?'pc':k==='mais'?'cel':''}"${k===p||(cel&&k==='mais'&&SO_PC.includes(p))?' aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k==='mais'?4:2}" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${IC[k]}"/></svg><span>${cel&&CURTO[k]||T[k][0]}</span>${k==='radar'&&al?`<span class="n">${al}</span>`:''}</a>`).join('');
+}
+function dica(i){
+  const S = D[chave()].d.semanas, x = S[i];
+  $('dica').innerHTML = `<b>${brl(x.faturamento)}</b>${dm(x.inicio)} a ${dm(x.fim)}, ${x.vendas} ${x.vendas===1?'venda':'vendas'}`;
+  document.querySelectorAll('[data-b]').forEach((b,j)=>b.classList.toggle('on', j===i));
+}
+function desenhar(){
+  const p = pag(); moldura();
+  $('tela').innerHTML = T[p][1](D[chave()]);
+  if(p==='geral') dica(D[chave()].d.semanas.length-1);
+}
+
+// ===== cliques =====
+function muda(t,n){ tipo = t; atras = n; guarda('sb_periodo', t); carregar(); }
+$('antes').onclick = () => muda(tipo, atras+1);
+$('depois').onclick = () => muda(tipo, atras-1);
+document.querySelectorAll('[data-tipo]').forEach(b=>b.onclick = () => muda(b.dataset.tipo, 0));
+$('tela').addEventListener('click', async e => {
+  const f = e.target.closest('[data-f]'), b = e.target.closest('[data-b]'), a = e.target.closest('[data-acao]'), ok = e.target.closest('[data-ok]');
+  if(f){ filtro = f.dataset.f; if(f.tagName==='BUTTON') desenhar(); }
+  if(b) dica(+b.dataset.b);
+  if(ok){ const c = ok.closest('.r'), s = c.querySelector('select'), d = c.querySelector('input').value; if(d) marcar(s,d); }
+  if(a && (!a.dataset.confirm || confirm(a.dataset.confirm))){
+    a.disabled = true;
+    try{ await api(a.dataset.acao, {method:'POST'}); await carregar(true); }catch(x){ a.disabled = false; $('erro').textContent = x.message; $('erro').hidden = false; }
+  }
+});
+for(const t of ['mouseover','focusin']) $('tela').addEventListener(t, e => { const b = e.target.closest('[data-b]'); if(b) dica(+b.dataset.b); });
+$('tela').addEventListener('change', async e => {
+  const s = e.target;
+  if(s.id==='ma_periodo'){
+    $('ma').innerHTML = '<p class="mut">Carregando…</p>';
+    try{ const d = await api('/api/meta_ads?periodo='+s.value); $('ma').innerHTML = telaMeta(d.resumo, d.roas, d.campanhas); }
+    catch(x){ $('ma').innerHTML = telaMeta({erro:'Não consegui falar com o Meta agora.'}); }
+  }
+  if(!s.dataset.v) return;
+  const c = s.closest('.r'); c.querySelectorAll('label,input,button').forEach(x=>x.remove());
+  if(s.value==='remarcado') c.insertAdjacentHTML('beforeend', `<label class="mut">Para que dia?<input type="date" min="${iso(hoje())}"></label><button class="bt p" data-ok>Salvar</button>`);
+  else marcar(s);
+});
+async function marcar(s, data){
+  s.disabled = true; $('erro').hidden = true;
+  try{
+    await api(`/api/visitas/${encodeURIComponent(s.dataset.v)}/resultado?status=${s.value}${data?'&data='+data:''}`, {method:'POST'});
+    const k = chave(); D = {[k]:D[k]}; await carregar(true);
+  }catch(x){ s.disabled = false; s.value = s.dataset.era; $('erro').textContent = 'Não salvei: '+x.message; $('erro').hidden = false; scrollTo(0,0); }
+}
+addEventListener('hashchange', () => { scrollTo(0,0); carregar(); });
+matchMedia('(max-width:760px)').addEventListener('change', moldura);
+
+// ===== tema =====
+const R = document.documentElement, noSistema = matchMedia('(prefers-color-scheme:dark)');
+const escuro = () => R.dataset.modo ? R.dataset.modo==='dark' : noSistema.matches;
+function tema(){
+  $('modo').textContent = escuro() ? 'Claro' : 'Escuro';
+  $('cores').innerHTML = [['coral','#f2664b'],['azul','#2f6fed'],['verde','#0f8060'],['roxo','#7548e8']].map(([k,c])=>`<button data-c="${k}" aria-label="Cor ${k}" aria-pressed="${(R.dataset.cor||'coral')===k}"><i style="background:${c}"></i></button>`).join('');
+}
+if(le('sb_modo')) R.dataset.modo = le('sb_modo');
+if(le('sb_cor')) R.dataset.cor = le('sb_cor');
+$('modo').onclick = () => { R.dataset.modo = escuro() ? 'light' : 'dark'; guarda('sb_modo', R.dataset.modo); tema(); };
+$('cores').onclick = e => { const b = e.target.closest('[data-c]'); if(b){ R.dataset.cor = b.dataset.c; guarda('sb_cor', b.dataset.c); tema(); } };
+noSistema.addEventListener('change', tema);
+tema(); carregar();
+// a cada 5 min, só com a aba aberta e sem ninguém no meio de uma marcação
+setInterval(() => { if(tok && !document.hidden && !document.activeElement.closest('.vis')) carregar(true); }, 300000);
 </script>
 </body>
 </html>

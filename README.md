@@ -53,11 +53,12 @@ Schema em `db/schema.sql`, seed em `db/seed.sql`. Já aplicados no projeto Supab
 - [x] Fase 3 — Agente de consulta (Q&A WhatsApp, function calling)
 - [x] Fase 4 — Mídia: ouve áudio (Whisper) e lê imagem/documento (visão)
 - [x] Fase 5 — Dashboard (servido em /dashboard, protegido por DASHBOARD_TOKEN)
-      Aba "Equipe": semana por vendedor e SDR (`app/desempenho.py`); precisa da migração `027_sdr_visitas.sql`.
+      Desempenho por vendedor, SDR, canal e carro (`app/desempenho.py`); precisa da migração `027_sdr_visitas.sql`.
 
 ## Dashboard
-`https://<app>.onrender.com/dashboard?token=<DASHBOARD_TOKEN>` — KPIs, ranking, a receber/entregar,
-comparecimento e estoque. Requer env var `DASHBOARD_TOKEN` configurada na Render.
+`https://<app>/dashboard` — pede o `DASHBOARD_TOKEN` (env var obrigatória). Páginas: Visão geral, Vendedores, SDRs,
+Agenda, Canais e carros (por semana ou mês), Radar, Financeiro e Estoque.
+Na Agenda dá para marcar o resultado da visita: grava só no banco do agente e o "desfaz" do WhatsApp reverte.
 
 ## Timezone
 Datas usam America/Sao_Paulo (`app/datas.py`), não o UTC do servidor.
