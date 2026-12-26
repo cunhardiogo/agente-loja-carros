@@ -200,3 +200,37 @@ def test_duas_cobrancas_sem_codigo_pede_codigo(monkeypatch):
     monkeypatch.setattr(cobrancas.db, "select", lambda t, p=None: [a, b] if t == "leads" else [])
     r = cobrancas.tentar_resolver("pode enviar")
     assert "#ABCD" in r and "#CAFE" in r and "código" in r
+
+
+RESUMO_DIA = "🗓️ AGENDAMENTOS DO DIA — 21/12/2026\n\n👤 Carlos: 2\n👤 Vinicius: 1\n\n📌 Total geral: 3"
+
+
+def test_resumo_do_dia_nao_vira_cliente(monkeypatch):
+    assert not leads.eh_formulario(RESUMO_DIA) and leads.eh_resumo_do_dia(RESUMO_DIA)
+    monkeypatch.setattr(leads.db, "select", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(leads.db, "insert_lock", lambda *a, **k: 1 / 0)
+    assert leads.processar({"key": {"id": "R", "participant": "x@lid"}, "message": {"conversation": RESUMO_DIA}}) == \
+        {"ignored": "resumo_do_dia"}
+
+
+def test_carro_que_saiu_nao_e_venda_do_cliente():
+    ref = date(2026, 12, 23)
+    casos = {"Carro foi vendido minha amiga": "retorno", "Já foi vendido": "retorno", "esse carro já vendeu": "retorno",
+             "vendido pra outra pessoa": "retorno", "Veio mas não fechou": "compareceu", "não comprou": "retorno",
+             "comprou em outra loja": "cancelado", "Comprou!": "vendido", "vendido": "vendido",
+             "Vendido Fastback 2026": "vendido", "fechou o Onix": "vendido"}
+    for texto, esperado in casos.items():
+        assert leads.classificar_resposta(texto, ref)[0] == esperado, texto
+    assert leads.classificar_resposta("reagendou para dia 28", ref) == ("remarcado", "2026-12-28")
+    assert leads.classificar_resposta("reagendou pro dia 4", ref) == ("remarcado", "2027-01-04")
+    assert leads.classificar_resposta("Cliente virá amanhã", ref) == ("remarcado", "2026-12-24")
+
+
+def test_data_da_visita_com_mes_errado_ou_sem_ano():
+    ref = date(2026, 12, 21)
+    data = lambda d: leads.parse_formulario(FORM_VISITA.replace("29/09/2026", d), ref)["data_agendada"]
+    assert data("22/07/2026") == "2026-12-22" and data("04/01") == "2027-01-04" and data("05/01/2026") == "2027-01-05"
+    assert data("23/13/2026") == "2026-12-23"
+    assert data("28/12/2026") == "2026-12-28" and data("15/12/2026") == "2026-12-15"
+    assert leads._data("28/12", date(2027, 1, 3)) == date(2026, 12, 28)
+    assert leads._data("29/02", date(2028, 2, 1)) == date(2028, 2, 29) and leads._data("31/02", ref) is None

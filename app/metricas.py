@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 
 from . import datas, db
+from .desempenho import abaixo_da_tabela
 from .leads import _ascii, _dt
 
 log = logging.getLogger("agente")
@@ -186,7 +187,7 @@ def vendas(ini: str, fim: str) -> dict:
         "com_troca": len(com_troca), "com_troca_pct": _pct(len(com_troca), len(loja)),
         "valor_trocas": round(sum(v.get("troca_valor") or 0 for v in com_troca)),
         "over_total": round(sum(_valor(v.get("over_valor")) for v in loja)),
-        "desconto_total": round(sum(_valor(v.get("desconto")) for v in loja)),
+        "desconto_total": round(sum(max(abaixo_da_tabela(v) or 0, 0) for v in loja)),
         "retorno_total": round(sum(_valor(v.get("retorno")) for v in loja)),
         "por_faixa_preco": dict(Counter(_faixa_preco(total(v)) for v in com_valor)),
         "por_marca": dict(Counter((v.get("marca") or (v.get("modelo") or "?").split()[0]).title() for v in loja).most_common(10)),
@@ -569,6 +570,9 @@ def calcular(nome: str = "mes", inicio: str | None = None, fim: str | None = Non
             except Exception as e:
                 log.exception("métricas: %s", s)
                 out[s] = {"erro": str(e)}
+    if "desempenho" in pedir:  # só quando pedem: repete vendas e leads, por pessoa
+        from . import desempenho
+        out["desempenho"] = desempenho.calcular(ini, fim)
     if "marketing" in pedir:
         out["marketing"] = marketing(ini, fim, out.get("vendas"), out.get("leads"))
     if "equipe" in pedir and all("erro" not in out.get(s, {}) for s in ("vendas", "leads", "entregas", "avaliacoes", "recall")):

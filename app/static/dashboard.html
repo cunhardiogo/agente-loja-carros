@@ -54,9 +54,20 @@
   <nav class="flex gap-2 mb-4 overflow-x-auto pb-1">
     <button class="tab ativa px-4 py-2 rounded-lg bg-slate-800 text-sm font-medium" data-tab="radar" onclick="aba('radar')">🛰️ Radar <span id="badge_radar" class="ml-1 text-xs bg-rose-600 rounded-full px-1.5 hidden"></span></button>
     <button class="tab px-4 py-2 rounded-lg bg-slate-800 text-sm font-medium" data-tab="funil" onclick="aba('funil')">📊 Funil</button>
+    <button class="tab px-4 py-2 rounded-lg bg-slate-800 text-sm font-medium" data-tab="equipe" onclick="aba('equipe')">👥 Equipe</button>
     <button class="tab px-4 py-2 rounded-lg bg-slate-800 text-sm font-medium" data-tab="financeiro" onclick="aba('financeiro')">💰 Financeiro</button>
     <button class="tab px-4 py-2 rounded-lg bg-slate-800 text-sm font-medium" data-tab="estoque" onclick="aba('estoque')">🏷️ Estoque</button>
   </nav>
+
+  <!-- ===== EQUIPE (semana, por vendedor e SDR) ===== -->
+  <div data-pane="equipe" class="hidden">
+    <div class="flex items-center justify-between gap-2 mb-4">
+      <button onclick="semana(-1)" aria-label="Semana anterior" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700">◀</button>
+      <p class="font-semibold text-center" id="eq_periodo">—</p>
+      <button onclick="semana(1)" id="eq_prox" aria-label="Próxima semana" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30">▶</button>
+    </div>
+    <div id="eq_corpo"></div>
+  </div>
 
   <!-- ===== RADAR ===== -->
   <div data-pane="radar">
@@ -256,6 +267,7 @@ function api(path, opts){
 function aba(nome){
   document.querySelectorAll('[data-pane]').forEach(p=>p.classList.toggle('hidden', p.dataset.pane!==nome));
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('ativa', t.dataset.tab===nome));
+  if(nome==='equipe') carregarEquipe();
 }
 
 async function carregar(){
@@ -464,6 +476,75 @@ async function carregarMeta(){
     const d = await r.json();
     renderMeta(d.resumo, d.roas, d.campanhas);
   }catch(e){ renderMeta({erro:'Não consegui falar com o Meta agora.'}); }
+}
+
+// ===== EQUIPE: semana de segunda a domingo =====
+let semanaAtras = 0, pedidoEquipe = 0;
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function limites(atras){
+  const seg = new Date(); seg.setHours(12,0,0,0);
+  seg.setDate(seg.getDate() - (seg.getDay()+6)%7 - 7*atras);
+  const dom = new Date(seg); dom.setDate(seg.getDate()+6);
+  return [iso(seg), iso(dom)];
+}
+function semana(passo){ semanaAtras = Math.max(0, semanaAtras - passo); carregarEquipe(); }
+
+async function carregarEquipe(){
+  const vez = ++pedidoEquipe, corpo = document.getElementById('eq_corpo');
+  const [ini, fim] = limites(semanaAtras);
+  document.getElementById('eq_periodo').textContent = `${semanaAtras===0?'Esta semana · ':''}${dm(ini)} a ${dm(fim)}`;
+  document.getElementById('eq_prox').disabled = semanaAtras===0;
+  corpo.innerHTML = '<p class="text-slate-400 text-sm">Carregando…</p>';
+  const busca = async ([a,b]) => {
+    const r = await api(`/api/metricas?setores=desempenho&inicio=${a}&fim=${b}`);
+    if(!r.ok) throw new Error(r.status===401 ? 'Token inválido. Recarregue a página.' : 'Não consegui carregar a semana. Tente de novo.');
+    return (await r.json()).desempenho;
+  };
+  try{
+    const [d, ant] = await Promise.all([busca([ini,fim]), busca(limites(semanaAtras+1))]);
+    if(vez===pedidoEquipe) corpo.innerHTML = telaEquipe(d, ant);
+  }catch(e){ if(vez===pedidoEquipe) corpo.innerHTML = `<p class="text-rose-300 text-sm">${esc(e.message)}</p>`; }
+}
+
+const pct = v => v==null ? '—' : String(v).replace('.',',')+'%';
+function tabela(titulo, nota, colunas, linhas){
+  const th = colunas.map((c,i)=>`<th class="py-2 px-2 font-medium whitespace-nowrap ${i?'text-right':'text-left sticky left-0 bg-slate-800'}">${c[0]}</th>`).join('');
+  const tr = linhas.map(l=>`<tr class="border-t border-slate-700">${colunas.map((c,i)=>`<td class="py-2 px-2 whitespace-nowrap ${i?'text-right tabular-nums':'font-medium sticky left-0 bg-slate-800'}">${c[1](l)}</td>`).join('')}</tr>`).join('');
+  return `<section class="bg-slate-800 rounded-xl p-4 border border-slate-700 mb-4"><h2 class="font-semibold">${titulo}</h2>
+    <p class="text-slate-400 text-xs mb-2">${nota}</p><div class="overflow-x-auto"><table class="w-full text-sm">
+    <thead class="text-slate-400 text-xs"><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div></section>`;
+}
+const alerta = n => n ? `<span class="text-amber-400 font-semibold">${n}</span>` : '0';
+
+function telaEquipe(d, ant){
+  const l = d.loja, a = ant.loja;
+  const bloco = (nome, v, antes) => `<div class="bg-slate-800 rounded-xl p-3 border border-slate-700">
+    <p class="text-slate-400 text-xs">${nome}</p><p class="text-xl font-bold">${v}</p><p class="text-slate-500 text-xs">antes: ${antes}</p></div>`;
+  const topo = `<section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 mb-4">
+    ${bloco('Vendas', l.vendas, a.vendas)}${bloco('Faturamento', brl(l.faturamento), brl(a.faturamento))}
+    ${bloco('Desconto médio', pct(l.desconto_pct), pct(a.desconto_pct))}
+    ${bloco('Visitas marcadas', l.agendamentos, a.agendamentos)}
+    ${bloco('Comparecimento', pct(l.comparecimento_pct), pct(a.comparecimento_pct))}
+    ${bloco('Sem resultado', alerta(l.sem_resultado), a.sem_resultado)}</section>`;
+  const aviso = l.sem_resultado ? `<p class="rounded-lg border border-amber-600/60 bg-amber-900/20 p-3 text-sm mb-4">
+    ${l.sem_resultado} de ${l.agendamentos} visitas marcadas já passaram e ninguém disse no que deu. Comparecimento e conversão só aparecem quando pelo menos metade tem resposta.</p>` : '';
+  const vend = tabela('Vendedores', 'Visita conta no dia marcado. Conversão = compraram ÷ vieram.', [
+    ['Vendedor', p=>esc(p.nome)], ['Vendas', p=>p.vendas], ['Faturamento', p=>brl(p.faturamento)],
+    ['Ticket', p=>p.ticket_medio==null?'—':brl(p.ticket_medio)], ['Desconto', p=>pct(p.desconto_pct)],
+    ['Visitas', p=>p.agendamentos], ['Vieram', p=>p.vieram], ['Faltaram', p=>p.nao_vieram],
+    ['Sem resultado', p=>alerta(p.sem_resultado)], ['Conversão', p=>pct(p.conversao_pct)], ['Avaliações', p=>p.avaliacoes]], d.vendedores);
+  const sdr = tabela('SDRs', 'Leads, agendamentos, visitas e vendas são o que cada SDR declarou no relatório do dia. As colunas "no grupo" são o que o agente conferiu.', [
+    ['SDR', s=>esc(s.nome)], ['Relatórios', s=>s.relatorios], ['Leads', s=>s.leads], ['Agendamentos', s=>s.declarou.agendamentos],
+    ['Taxa', s=>pct(s.agendamento_pct)], ['Visitas', s=>s.declarou.visitas], ['Vendas', s=>s.declarou.vendas],
+    ['Fichas no grupo', s=>s.fichas], ['Vieram no grupo', s=>s.grupo.vieram], ['Sem resultado', s=>alerta(s.grupo.sem_resultado)],
+    ['Vendas no grupo', s=>s.vendas_confirmadas]], d.sdrs);
+  const nomes = [...new Set([...Object.keys(d.canais.agendamentos), ...Object.keys(d.canais.vendas)])];
+  const canais = nomes.length ? tabela('Canais', 'De onde vieram as visitas marcadas e as vendas da semana.', [
+    ['Canal', c=>esc(c)], ['Visitas marcadas', c=>d.canais.agendamentos[c]||0], ['Vendas', c=>d.canais.vendas[c]||0]], nomes) : '';
+  const cobrar = d.sem_resultado.length ? tabela('Falta dizer no que deu', 'O vendedor responde na ficha do grupo: veio, não veio, remarcou para dd/mm ou comprou.', [
+    ['Cliente', x=>esc(x.cliente||'?')], ['Dia', x=>dm(x.dia)], ['Carro', x=>esc(x.carro||'—')],
+    ['Vendedor', x=>esc(x.vendedor)], ['SDR', x=>esc(x.sdr||'—')]], d.sem_resultado) : '';
+  return topo + aviso + vend + sdr + cobrar + canais;
 }
 
 carregar();

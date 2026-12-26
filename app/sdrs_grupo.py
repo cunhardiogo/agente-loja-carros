@@ -11,7 +11,8 @@ log = logging.getLogger("agente")
 
 GRUPO = "120363413734430943@g.us"
 _DATA = re.compile(r"(?i)produtividade\D{0,10}(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?")
-_CAMPOS = {"leads": r"leads", "agendamentos": r"agendamentos?", "negociacao": r"negocia\w*", "vendas": r"vendas?"}
+_CAMPOS = {"leads": r"leads", "agendamentos": r"agendamentos?", "visitas": r"visitas?",
+           "negociacao": r"negocia\w*", "vendas": r"vendas?"}
 
 
 def ler(texto: str | None, hoje: date | None = None) -> dict | None:
@@ -39,10 +40,17 @@ def processar(row: dict) -> None:
         return
     mid = row["citada"] if row.get("tipo") == "edicao" and row.get("citada") else row["message_id"]
     try:
+        envio = datetime.fromisoformat(row["em"]).astimezone(datas.TZ).date().isoformat() if row.get("em") else None
+        mesma = db.select("sdr_produtividade", {"select": "data", "message_id": f"eq.{mid}"}) if mid != row["message_id"] else []
+        if mesma:  # relatório editado: corrige os números no dia em que ele já está
+            db.update("sdr_produtividade", {**{c: rel[c] for c in _CAMPOS}, "texto": row.get("texto")},
+                      {"message_id": f"eq.{mid}"})
+            return
         ja = db.select("sdr_produtividade", {"select": "message_id", "data": f"eq.{rel['data']}",
                                              "sdr": f"eq.{row['autor_nome']}"})
-        if ja and ja[0]["message_id"] != mid and row.get("em"):  # data copiada do relatório anterior: vale o dia do envio
-            rel["data"] = datetime.fromisoformat(row["em"]).astimezone(datas.TZ).date().isoformat()
+        # data no futuro, ou repetida do relatório anterior: vale o dia do envio
+        if envio and (rel["data"] > envio or (ja and ja[0]["message_id"] != mid)):
+            rel["data"] = envio
         db.upsert("sdr_produtividade", [{**rel, "sdr": row["autor_nome"], "message_id": mid,
                                          "texto": row.get("texto")}], on_conflict="data,sdr")
     except Exception:
@@ -54,7 +62,7 @@ def comparar(ini: str, fim: str, leads_rows: list[dict]) -> list[dict]:
     rel = db.select_all("sdr_produtividade", {"select": "*", "data": f"gte.{ini}", "and": f"(data.lte.{fim})"})
     out = {}
     for r in rel:
-        s = out.setdefault(_ascii(r["sdr"]), {"sdr": r["sdr"], "dias_reportados": 0, "leads": 0, "agendamentos": 0,
+        s = out.setdefault(_ascii(r["sdr"]), {"sdr": r["sdr"], "dias_reportados": 0, "leads": 0, "agendamentos": 0, "visitas": 0,
                                               "negociacao": 0, "vendas": 0, "no_grupo_agendamento": {"visitas": 0, "negociacao_telefone": 0}})
         s["dias_reportados"] += 1
         for c in _CAMPOS:

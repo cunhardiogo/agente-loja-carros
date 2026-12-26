@@ -3,6 +3,7 @@ status/retorno, e lead sem retorno gera aviso (30 min) e cobrança aprovada pelo
 import logging
 import re
 import unicodedata
+from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
 
 from . import datas, db, evolution, llm
@@ -77,11 +78,22 @@ def _hhmm(iso: str | None) -> str:
 
 
 # ===== parser do formulário =====
-def eh_formulario(texto: str) -> bool:
+def _titulo_agendamento(texto: str) -> bool:
     for linha in texto.splitlines():
         if linha.strip():
-            return _ascii(_limpa(linha)).lstrip(" ☝👆").startswith("agendamento")
+            return re.sub(r"^\W+", "", _ascii(_limpa(linha))).startswith("agendamento")
     return False
+
+
+def eh_formulario(texto: str) -> bool:
+    """Título "AGENDAMENTO" e pelo menos dois campos da ficha (o resumo do dia tem o título, mas não os campos)."""
+    rotulos = {m.group(1) for l in texto.splitlines() if (m := _LABELS.match(_ascii(_limpa(l)).strip()))}
+    return _titulo_agendamento(texto) and len(rotulos) >= 2
+
+
+def eh_resumo_do_dia(texto: str) -> bool:
+    """"AGENDAMENTOS DO DIA — 21/12 / Carlos: 2 / Total geral: 5": é placar, não é cliente."""
+    return _titulo_agendamento(texto) and not eh_formulario(texto)
 
 
 def _data(valor: str, ref: date) -> date | None:
@@ -89,11 +101,34 @@ def _data(valor: str, ref: date) -> date | None:
     if not m:
         return None
     d, mes, ano = int(m.group(1)), int(m.group(2)), m.group(3)
-    ano = int(ano) + (2000 if ano and len(ano) == 2 else 0) if ano else ref.year
     try:
-        return date(ano, mes, d)
+        if ano:
+            return date(int(ano) + (2000 if len(ano) == 2 else 0), mes, d)
+        # sem o ano escrito: o mais perto de quando foi escrito ("04/01" em dezembro é do ano que vem)
+        anos = [a for a in (ref.year - 1, ref.year, ref.year + 1) if 1 <= mes <= 12 and 1 <= d <= monthrange(a, mes)[1]]
+        return min((date(a, mes, d) for a in anos), key=lambda x: abs((x - ref).days), default=None)
     except ValueError:
         return None
+
+
+def _data_agendada(valor: str, ref: date) -> date | None:
+    """Data da visita. Mês 13, ou mais de 31 dias no passado, é erro de digitação: vale o próximo dia igual."""
+    d = _data(valor, ref)
+    if not d and (m := re.search(r"(\d{1,2})/(\d{1,2})", valor or "")) and int(m.group(2)) > 12:
+        return _proximo_dia(int(m.group(1)), ref)
+    return _proximo_dia(d.day, ref) if d and (ref - d).days > 31 else d
+
+
+def _proximo_dia(dia: int, ref: date) -> date | None:
+    ano, mes = ref.year, ref.month
+    for _ in range(3):
+        try:
+            if (d := date(ano, mes, dia)) >= ref:
+                return d
+        except ValueError:
+            pass
+        ano, mes = (ano + 1, 1) if mes == 12 else (ano, mes + 1)
+    return None
 
 
 def _telefone(valor: str) -> str | None:
@@ -150,7 +185,7 @@ def parse_formulario(texto: str, ref: date | None = None) -> dict:
         "loja": campos.get("loja") or None, "localizacao": campos.get("localizacao") or None,
         "sdr": campos.get("atendente") or None,
         "cliente_nome": campos.get("cliente") or None, "telefone": campos.get("telefone"),
-        "data_agendada": (d.isoformat() if (d := _data(campos.get("data", ""), ref)) else None),
+        "data_agendada": (d.isoformat() if (d := _data_agendada(campos.get("data", ""), ref)) else None),
         "horario": horario or None, "veiculo": campos.get("veiculo") or None,
         "vendedor_nome": vendedor or None, "canal": campos.get("canal de venda") or None,
     }
@@ -169,11 +204,20 @@ def _vendedor(nome: str | None) -> dict | None:
 
 
 # ===== respostas =====
+# "o carro foi vendido" avisa que o carro saiu (pra outra pessoa); "não fechou" não é venda
+_CARRO_SAIU = re.compile(r"\b(foi|esta|ta)\s+(ja\s+)?vendid|\b(carro|veiculo)\s+(ja\s+)?(vendid|vendeu)|"
+                         r"\bvendid\w*\s+(para|pra|pro|a)\s+outr")
+_NAO_COMPROU = re.compile(r"\bnao\s+(\w+\s+)?(vend|fech|compr)")
+
+
 def classificar_resposta(texto: str, ref: date | None = None) -> tuple[str, str | None]:
     n = _ascii(texto)
-    if re.search(r"vendid|vendeu|fechou|fechad", n):
+    ref = ref or datas.hoje()
+    if re.search(r"comprou\s+(em\s+|na\s+|de\s+)?outr", n):
+        return "cancelado", None
+    if re.search(r"vendid|vendeu|fechou|fechad|comprou", n) and not _CARRO_SAIU.search(n) and not _NAO_COMPROU.search(n):
         return "vendido", None
-    if re.search(r"nao (veio|vem|compareceu|apareceu)|faltou|no ?show|nao tem previsao", n):
+    if re.search(r"nao (veio|vem|vira|compareceu|apareceu)|faltou|no ?show|nao tem previsao", n):
         return "nao_veio", None
     if re.search(r"cancel|desist", n):
         return "cancelado", None
@@ -185,8 +229,12 @@ def classificar_resposta(texto: str, ref: date | None = None) -> tuple[str, str 
         return "compareceu", None
     if "confirm" in n:
         return "confirmado", None
-    d = _data(n, ref or datas.hoje())
-    if d or "remarc" in n:
+    d = _data(n, ref)
+    if not d and (m := re.search(r"(?:remarc|reagend|vem|vira)\D*\bdia (\d{1,2})\b", n)):
+        d = _proximo_dia(int(m.group(1)), ref)
+    if not d and re.search(r"(remarc|reagend|vem|vira)\b.*\bamanha\b|(remarc|reagend)\w*.*\bamanha\b", n):
+        d = ref + timedelta(days=1)
+    if d or re.search(r"remarc|reagend", n):
         return "remarcado", d.isoformat() if d else None
     return "retorno", None
 
@@ -205,6 +253,8 @@ def processar(data: dict, historico: bool = False) -> dict:
     texto = _texto(msg)
     stanza = _stanza(data)
 
+    if texto and eh_resumo_do_dia(texto):
+        return {"ignored": "resumo_do_dia"}
     if texto and eh_formulario(texto):
         return _criar_lead(texto, mid, autor, em, historico)
     if stanza:

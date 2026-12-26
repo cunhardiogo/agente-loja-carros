@@ -53,6 +53,7 @@ Schema em `db/schema.sql`, seed em `db/seed.sql`. Já aplicados no projeto Supab
 - [x] Fase 3 — Agente de consulta (Q&A WhatsApp, function calling)
 - [x] Fase 4 — Mídia: ouve áudio (Whisper) e lê imagem/documento (visão)
 - [x] Fase 5 — Dashboard (servido em /dashboard, protegido por DASHBOARD_TOKEN)
+      Aba "Equipe": semana por vendedor e SDR (`app/desempenho.py`); precisa da migração `027_sdr_visitas.sql`.
 
 ## Dashboard
 `https://<app>.onrender.com/dashboard?token=<DASHBOARD_TOKEN>` — KPIs, ranking, a receber/entregar,
