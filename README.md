@@ -33,6 +33,8 @@ ela existe e veio do número do dono. Cartão das vendas alteradas é atualizado
   Com a IA fora do ar a fila espera, sem gastar tentativas. Se desistir, avisa o dono.
 - `app/saude.py` avisa o dono quando o banco, a IA, o WhatsApp, o webhook ou a leitura de um grupo para, e quando volta.
 - `app/conferencia.py` compara vendas e entregas com o Trello todo dia às 18h30 e manda só as diferenças ao dono.
+- `app/cobranca_dia.py` (seg a sáb, 18h45) manda ao dono as visitas sem resultado e as vendas sem over/retorno dos últimos 7 dias.
+  Os vendedores só recebem se ele responder "cobrar" ou "cobrar Fulano", uma vez por dia cada.
 - `app/equipe.py` grava o WhatsApp de quem já está cadastrado (`vendedores`) na primeira mensagem da pessoa no grupo da função dela, e avisa o dono.
 - O vigia do GitHub (`.github/workflows/vigia.yml`) falha, e manda e-mail, se o `/health` não responde ou traz problema.
 

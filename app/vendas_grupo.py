@@ -24,7 +24,7 @@ CARENCIA_PENDENCIA_MIN = 15
 
 STATUS_LABEL = {"aguardando_resumo": "Aguardando resumo", "completa": "Completa",
                 "reservado": "Reservado", "desistiu": "Caiu"}
-OPCIONAIS = {"retorno", "over", "desconto", "troca_carro", "troca_placa", "troca_valor", "obs"}
+OPCIONAIS = {"desconto", "troca_carro", "troca_placa", "troca_valor", "obs"}
 CAMPO_LABEL = {
     "data_venda": "data da venda", "data_entrega": "data da entrega", "vendedor": "vendedor",
     "modelo": "modelo", "versao": "versão", "ano": "ano", "cor": "cor", "km": "km", "estoque": "estoque",
@@ -111,9 +111,15 @@ def _data_iso(valor: str | None, ref) -> str | None:
     return d.isoformat() if d else None
 
 
+def falta_retorno_over(v: dict) -> list[str]:
+    """Over é sempre pedido e retorno só na venda financiada; "0" vale como resposta."""
+    from .metricas import forma_pagamento
+    vazio = lambda k: not str(v.get(k) if v.get(k) is not None else "").strip()
+    return (["retorno"] if forma_pagamento(v) == "Financiado" and vazio("retorno") else []) + (["over"] if vazio("over_valor") else [])
+
+
 def pendencias_venda(v: dict) -> list[str]:
-    """Campos obrigatórios do Resumo de Venda que estão vazios (só retorno, over, desconto e os dados
-    da troca podem faltar)."""
+    """Campos obrigatórios do Resumo de Venda que estão vazios (só desconto e os dados da troca podem faltar)."""
     entrega = _ascii(v.get("data_entrega_texto") or "")
     ok = {
         "data_venda": bool(v.get("data_venda")),
@@ -129,7 +135,7 @@ def pendencias_venda(v: dict) -> list[str]:
         "tel": bool(v.get("cliente_telefone")), "endereco": bool(v.get("cliente_endereco")),
         "cep": bool(v.get("cliente_cep")), "portal": bool(v.get("portal_venda")),
     }
-    falta = [CAMPO_LABEL[k] for k in CAMPO_LABEL if not ok[k]]
+    falta = [CAMPO_LABEL[k] for k in CAMPO_LABEL if not ok[k]] + falta_retorno_over(v)
     total = v.get("valor_total") or v.get("valor_venda")
     if v.get("troca_valor") and total and v["troca_valor"] > total:
         falta.append("valor da troca (maior que o total)")

@@ -19,6 +19,7 @@ AUTOMACOES = {
     "relatorio_preparacao_grupo": (True, "resumo das pendências de preparação no grupo, 8h"),
     "relatorio_recall_grupo": (True, "resumo dos recalls abertos no grupo de recall, 8h"),
     "relatorio_conferencia": (True, "conferência diária das vendas com o Trello, 18h30, só pra você"),
+    "relatorio_cobranca_dia": (True, "lista das visitas sem resultado e vendas sem over/retorno, 18h45, só pra você; os vendedores só recebem se você responder cobrar"),
     "relatorio_agendados_dia_seguinte": (True, "resumo dos agendados do dia seguinte no grupo da Gerência, 18h"),
 }
 _cache: dict = {"t": 0.0, "rows": {}}

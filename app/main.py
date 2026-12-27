@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import BackgroundTasks, FastAPI, Header, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from . import (acoes, arquivo, equipe, sdrs_grupo, uso_ia, avaliacoes_grupo, flags, saude, fila, conferencia, recall_grupo, cobrancas, confirmacao, consulta, entregas_grupo, fotos_grupo, preparacao_grupo, trello, datas, db, evolution, ingest, leads, leitura, media, meta_ads, planilha, sheets,
+from . import (acoes, arquivo, equipe, sdrs_grupo, uso_ia, avaliacoes_grupo, flags, saude, fila, conferencia, recall_grupo, cobranca_dia, cobrancas, confirmacao, consulta, entregas_grupo, fotos_grupo, preparacao_grupo, trello, datas, db, evolution, ingest, leads, leitura, media, meta_ads, planilha, sheets,
                supervisor, vendas_grupo)
 from .config import settings
 
@@ -114,11 +114,31 @@ def _checar_conferencia() -> None:
             evolution.notificar_dono("⚠️ Não consegui fazer a conferência das vendas com o Trello hoje.")
 
 
+_ult_cobranca_dia = {"t": 0.0}
+
+
+def _checar_cobranca_dia() -> None:
+    """De segunda a sábado, no fim do dia: o que a equipe deixou sem resposta vai só pro dono, que decide se cobra."""
+    now = datas.agora()
+    if now.weekday() == 6 or not "18:45" <= now.strftime("%H:%M") <= "20:59" or not flags.ativo("relatorio_cobranca_dia") \
+            or _time.time() - _ult_cobranca_dia["t"] < 600:
+        return
+    hoje = now.date().isoformat()
+    if not _reservar_envio("cobranca_dia", hoje):
+        return
+    _ult_cobranca_dia["t"] = _time.time()
+    try:
+        cobranca_dia.avisar_dono()
+    except Exception:
+        log.exception("erro na lista do fim do dia")
+        db.delete("relatorios_enviados", {"tipo": "eq.cobranca_dia", "data": f"eq.{hoje}"})  # tenta de novo em 10 min
+
+
 def _tick_leitura() -> None:
     """Modo só leitura: recupera mensagens, confere a saúde e lê Trello e planilha. Só fala com o dono; nenhuma
     escrita fora do banco do agente."""
     _checar_saude()  # primeiro: com o banco fora, o resto falha e o aviso precisa sair mesmo assim
-    for fn in (_reaper_eventos, _checar_conferencia, _disparar_lembretes):  # lembrete: foi o dono que pediu, e só vai pra ele
+    for fn in (_reaper_eventos, _checar_conferencia, _checar_cobranca_dia, _disparar_lembretes):  # lembrete: foi o dono que pediu, e só vai pra ele
         try:
             fn()
         except Exception:
@@ -148,6 +168,7 @@ def _tick_inner() -> None:
         _checar_lojasb()
     _checar_relatorios()
     _checar_conferencia()
+    _checar_cobranca_dia()
     # (automação que o dono liga/desliga por mensagem, função) — ligar_vendas das avaliações roda sempre
     for flag, fn in (("cobranca_leads", leads.checar_prazos), ("cobranca_vendas", vendas_grupo.checar_prazos),
                      (None, lambda: avaliacoes_grupo.checar(avisar=flags.ativo("aviso_avaliacao"))),
@@ -661,6 +682,8 @@ def _atender(pergunta: str, numero: str, papel: str, nome: str, ordem):
     try:
         resposta = acoes.tentar_confirmar(pergunta, numero)
         if resposta is None and papel == "dono":  # aprovar cobrança é só do dono
+            resposta = cobranca_dia.tentar_resolver(pergunta)
+        if resposta is None and papel == "dono":
             resposta = cobrancas.tentar_resolver(pergunta)
         if resposta is None and papel == "dono":
             resposta = confirmacao.tentar_resolver(pergunta)

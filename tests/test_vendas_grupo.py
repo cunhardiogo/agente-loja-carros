@@ -61,7 +61,7 @@ def test_pendencias_so_opcionais_podem_faltar():
     txt = RESUMO.replace("CEP: 22000-000", "CEP:").replace("Total: R$ 119.900", "Total: R$") \
         .replace("09/10/2026", "xx/10/2026").replace("Over: 500 no cartão de crédito", "Over:")
     f = vg.campos_venda(vg.parse_resumo(txt), date(2026, 10, 7))
-    assert vg.pendencias_venda({**f, "vendedor_id": "v1"}) == ["data da entrega", "total", "CEP"]
+    assert vg.pendencias_venda({**f, "vendedor_id": "v1"}) == ["data da entrega", "total", "CEP", "over"]
 
 
 def test_aviso_curto_e_reserva():
@@ -219,3 +219,9 @@ def test_reserva_no_inicio_da_frase():
     from app import vendas_grupo
     assert vendas_grupo.classificar_aviso("Reserva c3 2023 automático") == "reserva"
     assert vendas_grupo.classificar_aviso("Golf reservado") == "reserva"
+
+
+def test_over_sempre_e_retorno_so_no_financiado():
+    assert vg.falta_retorno_over({"banco": "A vista"}) == ["over"]
+    assert vg.falta_retorno_over({"valor_financiado": 36900, "banco": "Itaú"}) == ["retorno", "over"]
+    assert vg.falta_retorno_over({"valor_financiado": 36900, "retorno": "0", "over_valor": "0"}) == []
