@@ -65,7 +65,7 @@ main{padding:18px 16px 100px}.per,.seg{width:100%}.seg button{flex:1;padding:0 6
 </style>
 </head>
 <body>
-<form id="entrar" class="card" hidden><h1>Painel da loja</h1><label for="senha">Token de acesso</label><input id="senha" type="password" autocomplete="current-password" required><button class="bt p">Entrar</button><p class="mut" id="entrar_msg" role="alert"></p></form>
+<form id="entrar" class="card" hidden><h1>Painel da loja</h1><label for="senha">Seu nome</label><input id="senha" autocomplete="username" autocapitalize="none" spellcheck="false" required><button class="bt p">Entrar</button><p class="mut" id="entrar_msg" role="alert"></p></form>
 <div class="app" id="app"><aside><p class="marca">Loja SB</p><nav id="nav" aria-label="Páginas"></nav>
 <div class="tema"><div class="cores" id="cores" role="group" aria-label="Cor do painel"></div><button class="bt" id="modo">Escuro</button></div></aside>
 <main><div class="top"><div><h1 id="tit"></h1><p class="mut" id="sub"></p></div>
@@ -92,7 +92,7 @@ function pedirToken(msg){ tok = null; guarda('sb_token', null); $('app').hidden 
 $('entrar').onsubmit = e => { e.preventDefault(); tok = $('senha').value.trim(); $('senha').value = ''; guarda('sb_token', tok); $('entrar').hidden = true; $('app').hidden = false; D = {}; carregar(); };
 async function api(path, opts){
   const r = await fetch(path, {...opts, headers:{Authorization:'Bearer '+tok}});  // token no header, não na URL
-  if(r.status===401){ pedirToken('Token inválido.'); throw new Error('Token inválido.'); }
+  if(r.status===401){ pedirToken('Esse nome não está liberado.'); throw new Error('Esse nome não está liberado.'); }
   const d = await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(d.erro || 'Não consegui carregar. Tente de novo.');
   return d;

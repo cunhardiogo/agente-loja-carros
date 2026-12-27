@@ -35,3 +35,14 @@ def test_log_nao_grava_url_com_chave_do_trello():
     import logging
     from app import main  # noqa: F401
     assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)
+
+
+def test_nome_liberado_abre_o_painel_mas_nao_o_cron(monkeypatch):
+    from app import flags, main
+    monkeypatch.setattr(main.settings, "dashboard_token", "segredo")
+    monkeypatch.setattr(flags, "valor", lambda n: "ana, Zé" if n == "acesso_painel" else None)
+    assert main._autorizado("", "Bearer Ana") and main._autorizado("", "Bearer  ze ") and main._autorizado("", "Bearer segredo")
+    assert not main._autorizado("", "Bearer ") and not main._autorizado("", "Bearer outro") and not main._autorizado("ana", None)
+    assert not main._token_ok("ana")
+    monkeypatch.setattr(flags, "valor", lambda n: None)
+    assert not main._autorizado("", "Bearer ana") and not main._autorizado("", "Bearer ")

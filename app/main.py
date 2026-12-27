@@ -26,11 +26,18 @@ def _token_ok(token: str) -> bool:
     return bool(settings.dashboard_token) and hmac.compare_digest(token or "", settings.dashboard_token)
 
 
+def _nome_liberado(nome: str) -> bool:
+    nomes = {leads._ascii(n).strip() for n in (flags.valor("acesso_painel") or "").split(",")} - {""}
+    return leads._ascii(nome).strip() in nomes
+
+
 def _autorizado(token: str, authorization: str | None) -> bool:
     """Aceita o token via header Authorization: Bearer (preferido, não vaza em log)
-    ou via query string (fallback legado)."""
+    ou via query string (fallback legado). No header vale também um dos nomes que o dono liberou
+    (config_flags 'acesso_painel'); o /cron segue só com o token."""
     if authorization and authorization.lower().startswith("bearer "):
-        if _token_ok(authorization[7:].strip()):
+        senha = authorization[7:].strip()
+        if _token_ok(senha) or _nome_liberado(senha):
             return True
     return _token_ok(token)
 

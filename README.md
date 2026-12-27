@@ -58,7 +58,7 @@ Schema em `db/schema.sql`, seed em `db/seed.sql`. Já aplicados no projeto Supab
       Desempenho por vendedor, SDR, canal e carro (`app/desempenho.py`); precisa da migração `027_sdr_visitas.sql`.
 
 ## Dashboard
-`https://<app>/dashboard` — pede o `DASHBOARD_TOKEN` (env var obrigatória). Páginas: Visão geral, Vendedores, SDRs,
+`https://<app>/dashboard` — pede o nome (lista em `config_flags`, `acesso_painel`, separada por vírgula) ou o `DASHBOARD_TOKEN` (env var obrigatória). Páginas: Visão geral, Vendedores, SDRs,
 Agenda, Plano de ganhos, Canais e carros (por semana ou mês), Radar, Financeiro e Estoque.
 Plano de ganhos (`app/plano.py`, migração `028_falhas.sql`): comissão, nível, bônus, pontos e prêmio do trimestre, contando carro
 entregue. O agente aponta visita sem aviso, resumo atrasado e venda abaixo da tabela; só tira ponto o que o dono confirma.
