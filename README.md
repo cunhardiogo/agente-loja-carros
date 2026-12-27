@@ -59,7 +59,10 @@ Schema em `db/schema.sql`, seed em `db/seed.sql`. Já aplicados no projeto Supab
 
 ## Dashboard
 `https://<app>/dashboard` — pede o `DASHBOARD_TOKEN` (env var obrigatória). Páginas: Visão geral, Vendedores, SDRs,
-Agenda, Canais e carros (por semana ou mês), Radar, Financeiro e Estoque.
+Agenda, Plano de ganhos, Canais e carros (por semana ou mês), Radar, Financeiro e Estoque.
+Plano de ganhos (`app/plano.py`, migração `028_falhas.sql`): comissão, nível, bônus, pontos e prêmio do trimestre, contando carro
+entregue. O agente aponta visita sem aviso, resumo atrasado e venda abaixo da tabela; só tira ponto o que o dono confirma.
+Pontos valem desde 01/01/2027 e cortam o bônus a partir de fevereiro (`INICIO` e `OFICIAL`).
 Na Agenda dá para marcar o resultado da visita: grava só no banco do agente e o "desfaz" do WhatsApp reverte.
 
 ## Timezone

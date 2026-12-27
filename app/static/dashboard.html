@@ -53,7 +53,7 @@ td{padding:12px 10px;border-top:1px solid var(--line);text-align:right;white-spa
 .vis select{font-weight:600}.vis select.sem{border-color:var(--wa);color:var(--wa)}.vis select.vendido{color:var(--ok)}.vis select.nao_veio{color:var(--cr)}
 .aviso{background:var(--tint);border-radius:16px;padding:14px 18px;grid-column:span 12;display:flex;gap:4px 12px;justify-content:space-between;align-items:center;flex-wrap:wrap}.aviso a{color:var(--aci);font-weight:700;min-height:44px;display:flex;align-items:center}
 .vend{grid-column:span 3}.vend .q{font-size:30px;font-weight:800;line-height:1.1;margin:12px 0 2px}.vend .tr{margin:10px 0 6px}
-.lst{list-style:none;padding:0}.lst li{padding:12px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:center;overflow-wrap:anywhere}.lst li:first-child{border:0}.lst li>:last-child:not(:first-child){flex:none;text-align:right;max-width:55%}.lst a{color:var(--aci);min-height:44px;display:inline-flex;align-items:center}
+.lst{list-style:none;padding:0}.lst li{padding:12px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:center;overflow-wrap:anywhere}.lst li:first-child{border:0}.lst li>:last-child:not(:first-child){flex:none;text-align:right;max-width:55%}.rola{max-height:560px;overflow-y:auto}.lst .acoes{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;justify-content:flex-end}@media(max-width:760px){.lst li:has(.acoes){display:grid;gap:8px}.lst li>.acoes:last-child{max-width:none;justify-content:flex-start;text-align:left}}.lst a{color:var(--aci);min-height:44px;display:inline-flex;align-items:center}
 .mais{display:grid;gap:10px;grid-column:span 12}.mais a{background:var(--card);border-radius:16px;padding:16px 18px;color:inherit;text-decoration:none;font-weight:700}
 .txt{white-space:pre-line;overflow-wrap:anywhere}#entrar{display:grid;gap:12px;max-width:360px;margin:12vh auto;padding:24px}#erro{color:var(--cr);font-weight:600;margin-bottom:14px}
 @media(max-width:1000px){.k,.vend,.s6{grid-column:span 6}.s8,.s4{grid-column:span 12}}
@@ -103,9 +103,10 @@ let tipo = le('sb_periodo')==='mes' ? 'mes' : 'semana', atras = 0, filtro = 'tod
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const mais = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
 const hoje = () => { const d = new Date(); d.setHours(12,0,0,0); return d; };
+const tipoAgora = () => pag()==='plano' ? 'mes' : tipo;  // o plano é sempre por mês
 function limites(n){
   const h = hoje();
-  if(tipo==='semana'){ const s = mais(h, -(h.getDay()+6)%7-7*n); return [s, mais(s,6)]; }
+  if(tipoAgora()==='semana'){ const s = mais(h, -(h.getDay()+6)%7-7*n); return [s, mais(s,6)]; }
   return [new Date(h.getFullYear(), h.getMonth()-n, 1, 12), new Date(h.getFullYear(), h.getMonth()-n+1, 0, 12)];
 }
 // período em andamento compara só até o mesmo ponto do anterior
@@ -120,7 +121,7 @@ function comparado(){
 let D = {}, geral = null, vez = 0;
 const PAGS_PERIODO = ['geral','vendedores','sdrs','agenda','canais'];
 const pag = () => T[location.hash.slice(1)] ? location.hash.slice(1) : 'geral';
-const chave = () => tipo+atras;
+const chave = () => (pag()==='plano'?'plano':tipo)+atras;
 async function carregar(novo){
   if(!tok) return pedirToken();
   const eu = ++vez, p = pag();
@@ -128,13 +129,17 @@ async function carregar(novo){
   moldura();
   const k = chave();
   try{
+    if(p==='plano' && (novo || !D[k])){
+      if(!D[k]) $('tela').innerHTML = '<p class="mut card">Carregando…</p>';
+      D[k] = await api('/api/plano?mes='+iso(limites(atras)[0]).slice(0,7));
+    }
     if(PAGS_PERIODO.includes(p) && (novo || !D[k])){
       if(!D[k]) $('tela').innerHTML = '<p class="mut card">Carregando…</p>';
       const busca = async ([a,b],s) => (await api(`/api/metricas?setores=${s}&inicio=${iso(a)}&fim=${iso(b)}`)).desempenho;
       const [d,ant] = await Promise.all([busca(limites(atras),'desempenho,painel'), busca(comparado(),'desempenho')]);
       D[k] = {d, ant};
     }
-    if(p!=='sdrs' && p!=='agenda' && p!=='canais' && (novo || !geral)){
+    if(!['sdrs','agenda','canais','plano'].includes(p) && (novo || !geral)){
       if(!PAGS_PERIODO.includes(p) && !geral) $('tela').innerHTML = '<p class="mut card">Carregando…</p>';
       geral = await api('/api/metrics');
     }
@@ -198,6 +203,22 @@ agenda: ['Agenda', ({d}) => {
   return card('','Visitas','ao marcar, os números recalculam',`<div class="seg" style="margin-bottom:10px;max-width:520px" role="group" aria-label="Filtro">${F.map(([k,t,f])=>`<button data-f="${k}" aria-pressed="${filtro===k}">${t} (${L.filter(f).length})</button>`).join('')}</div>
    ${ver.length?ver.map(linhaVisita).join(''):'<p class="mut">Nenhuma visita aqui.</p>'}<p class="mut" style="margin-top:12px">"Comprou" fecha a visita. A venda em si continua entrando pelo Resumo de Venda no grupo. Marcou errado? Escolha outro resultado ou mande "desfaz" no WhatsApp do agente.</p>`);
 }],
+plano: ['Plano de ganhos', x => {
+  const FASE = {antes:'<b>Antes do início do plano.</b> As falhas abaixo são só um ensaio: ponto começa a valer em 01/01/2027.',teste:'<b>Mês de teste.</b> Os pontos aparecem, mas não cortam o bônus. O corte começa em fevereiro.'}, c = x.custo, q = x.trimestre, ind = x.indicacoes;
+  const cor = g => g==='leve'?'wa':'dn', falha = (f,bt) => `<div><span class="${cor(f.gravidade)}">${esc(f.falha)}, −${f.pontos}</span> <b>${esc(f.vendedor)}</b>, ${dm(f.dia)}<br><span class="mut">${esc(f.prova)}</span></div><div class="acoes">${bt}</div>`;
+  const dec = (f,d,t,cf) => `<button class="bt" data-acao="/api/plano/falhas/decidir?chave=${encodeURIComponent(f.chave)}&decisao=${d}"${cf?` data-confirm="${esc(cf)}"`:''}>${t}</button>`;
+  return (FASE[x.fase]?`<div class="aviso"><span>${FASE[x.fase]}</span></div>`:'')
+   +x.vendedores.map(v=>`<div class="card vend"><span class="av" aria-hidden="true">${esc(v.nome.slice(0,2))}</span><b>${esc(v.nome)}</b><p class="q">${v.entregues} <span class="mut">${v.entregues===1?'entregue':'entregues'}</span></p><div class="tr"><i style="width:${Math.min(100,100*v.entregues/15)}%"></i></div><p class="mut">${v.nivel?esc(v.nivel):'Sem nível'}${v.proximo?`, faltam ${v.faltam} para ${esc(v.proximo)}`:''}</p>
+     <dl class="par"><div><dt>Pontos</dt><dd class="${v.pontos==null?'':v.pontos>=90?'up':v.pontos>=70?'wa':'dn'}">${v.pontos??'—'}</dd></div><div><dt>Comissão</dt><dd>${brl(v.comissao)}</dd></div><div><dt>Bônus previsto</dt><dd>${brl(v.bonus)}</dd></div>${v.bonus!==v.bonus_na_regra?`<div><dt>Com o corte seria</dt><dd class="dn">${brl(v.bonus_na_regra)}</dd></div>`:''}<div><dt>A entregar</dt><dd>${v.a_entregar}${v.a_entregar?', '+brl(v.comissao_a_entregar):''}</dd></div></dl></div>`).join('')
+   +(x.sem_conta.length?`<div class="aviso"><span><b>Comissão não calculada, falta tabela ou valor no resumo:</b> ${x.sem_conta.map(esc).join(', ')}</span></div>`:'')
+   +card('',`Falhas para confirmar (${x.a_confirmar.length})`,'só tiram ponto se você confirmar','<div class="rola">'+lista(x.a_confirmar,f=>falha(f, f.vale?`<span class="mut">contesta até ${dm(f.contesta_ate)}</span> ${dec(f,'confirmar','Foi falha',f.pontos>=35?`Tirar ${f.pontos} pontos de ${f.vendedor}?`:'')} ${dec(f,'cancelar','Não foi')}`:'<span class="mut">não vale ponto</span>'))+'</div>')
+   +(x.fase==='antes'?'':card('s6','Lançar falha','o que o agente não enxerga',`<form id="lancar" class="hb"><div><label for="lv">Vendedor</label><select id="lv">${x.vendedores.map(v=>`<option value="${esc(v.id)}">${esc(v.nome)}</option>`).join('')}</select></div><div><label for="lt">Falha</label><select id="lt">${x.tipos.map(t=>`<option value="${t.tipo}">${esc(t.texto)} (−${t.pontos})</option>`).join('')}</select></div><div><label for="ld">Dia</label><input id="ld" type="date" min="2027-01-01" max="${iso(hoje())}" value="${iso(hoje())}" required></div><div><label for="lo">O que aconteceu</label><input id="lo" maxlength="300"></div><button class="bt p">Lançar</button></form><p class="mut" style="margin-top:10px">Dois atrasos na mesma semana valem −35 no total.</p>`)
+     +card('s6',`Falhas decididas (${x.decididas.length})`,'',lista(x.decididas,f=>falha(f,`<span class="${f.status==='confirmada'?'dn':'up'}">${f.status==='confirmada'?'Confirmada':'Cancelada'}</span> ${f.status==='cancelada'&&f.chave.startsWith('manual:')?'':dec(f,'rever',f.chave.startsWith('manual:')?'Cancelar':'Rever')}`))))
+   +card('s6','Prioridade nas indicações',`semana de ${dm(ind.inicio)} a ${dm(ind.fim)}`,ind.vale?lista(ind.vendedores,v=>`<div><b>${esc(v.nome)}</b><br><span class="mut">${v.falhas} ${v.falhas===1?'falha':'falhas'}${v.a_confirmar?`, ${v.a_confirmar} a confirmar`:''}</span></div><span class="${v.a_confirmar?'wa':v.entra?'up':'dn'}">${v.a_confirmar?'Falta você decidir':v.entra?'Na lista':'Fora'}</span>`):'<p class="mut">Começa a contar na primeira semana inteira de janeiro.</p>')
+   +card('s6','Custo para a loja','no mês',`<dl class="par" style="margin:0">${[['Comissão',brl(c.comissao)],['Bônus',brl(c.bonus)],['Reserva do prêmio',brl(c.reserva_premio)],['Total',brl(c.total)],['Por carro entregue',brl(c.por_carro)],['Bônus retido',brl(c.retido)]].map(([n,v])=>`<div><dt>${n}</dt><dd>${v}</dd></div>`).join('')}</dl>`)
+   +card('','Prêmio do trimestre',`${dm(q.inicio)} a ${dm(q.fim)}, média da loja ${pct(q.media_pct)}`,tabela([['Vendedor',v=>esc(v.nome)],['Clientes atendidos',v=>v.clientes],['Entregues',v=>v.entregues],['Conversão',v=>pct(v.conversao_pct)],['Média de pontos',v=>v.pontos_media??'—'],['Para concorrer',v=>v.falta.length?`<span class="wa">falta ${v.falta.map(esc).join(', ')}</span>`:'<span class="up">apto</span>']],q.vendedores)+'<p class="mut" style="margin-top:10px">Cliente de porta ainda não entra: ninguém registra. Não pague o prêmio por esta conversão até isso mudar.</p>')
+   +card('','Comissão por carro','R$ 1.000 na tabela, R$ 700 com desconto, metade do que passar da tabela',tabela([['Carro',v=>esc(v.carro)],['Vendedor',v=>esc(v.nome)],['Entregue',v=>dm(v.dia)],['Tabela',v=>brl(v.tabela)],['Vendido por',v=>brl(v.valor)],['Comissão',v=>brl(v.comissao)]],x.vendedores.flatMap(v=>v.carros.map(k=>({...k,nome:v.nome})))));
+}],
 canais: ['Canais e carros', ({d}) => {
   const C = d.canais, col = n => [[n,x=>esc(x.nome)],['Visitas',x=>x.agendamentos],['Vieram',x=>x.vieram],['Conversão',x=>pct(x.conversao_pct)],['Sem resultado',x=>falta(x.sem_resultado)],['Vendas',x=>x.vendas]], ord = k => C.filter(x=>x[k]).map(x=>[x.nome,x[k]]).sort((a,b)=>b[1]-a[1]);
   return card('s6','Vendas por canal','no período',barras(ord('vendas')))+card('s6','Visitas por canal','no período',barras(ord('agendamentos')))
@@ -228,7 +249,7 @@ estoque: ['Estoque', () => {
    +card('',`Carros vendidos (${vl.quantidade||0})`,`${vl.a_entregar||0} a entregar`,tabela([['Cliente',x=>esc(x.cliente_nome||'—')],['Carro',x=>esc([x.modelo,x.versao].filter(Boolean).join(' ')||'—')],['Valor',x=>brl(x.valor_venda)],['Venda',x=>dm(x.data_venda)],['Entrega',x=>x.status_entrega==='entregue'?`<span class="up">entregue ${x.data_entrega_real?dm(x.data_entrega_real):''}</span>`:`<span class="wa">${x.data_entrega_prevista?'prevista '+dm(x.data_entrega_prevista):'sem data'}</span>`],['Pagamento',x=>x.status_pagamento==='pago'?'<span class="up">pago</span>':'pendente']],vl.vendas||[]))
    +card('',`Avaliações do mês (${av.length})`,'',tabela([['Carro',x=>esc([x.modelo,x.versao].filter(Boolean).join(' ')||'—')],['Ano',x=>esc(x.ano)],['FIPE',x=>x.fipe?brl(x.fipe):'—'],['Cliente pensa',x=>x.valor_pretendido?brl(x.valor_pretendido):'—'],['Avaliado',x=>x.valor_avaliacao?brl(x.valor_avaliacao):'—'],['Interesse',x=>esc(x.carro_interesse||'—')]],av));
 }],
-mais: ['Mais', () => `<div class="mais">${['canais','radar','financeiro','estoque'].map(k=>`<a href="#${k}">${T[k][0]}</a>`).join('')}</div>`],
+mais: ['Mais', () => `<div class="mais">${SO_PC.map(k=>`<a href="#${k}">${T[k][0]}</a>`).join('')}</div>`],
 };
 const RES = {aguardando_retorno:'Sem resultado',compareceu:'Veio, não comprou',vendido:'Comprou',nao_veio:'Não veio',remarcado:'Remarcou',cancelado:'Cancelou',negociando:'Veio, negociando',reservado:'Reservou'};
 const OUTROS = {retorno:'Respondeu, sem resultado',confirmado:'Confirmou'};
@@ -247,15 +268,17 @@ function telaMeta(ma, ro, campanhas){
 }
 
 // ===== moldura e desenho =====
-const IC = {geral:'M4 13h6V4H4zM14 20h6V4h-6zM4 20h6v-3H4z',vendedores:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-5 8-5s7 1 8 5',sdrs:'M5 4h4l2 5-3 2c1 3 3 5 6 6l2-3 4 2v4c-8 1-16-8-15-16z',agenda:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',canais:'M4 12h4l3-7 4 14 2-7h3',radar:'M12 4l9 16H3zM12 10v4M12 17v.1',financeiro:'M4 7h16v12H4zM4 11h16M15 15h2',estoque:'M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v3M17 16v3',mais:'M5 12h.1M12 12h.1M19 12h.1'};
-const CURTO = {geral:'Geral',vendedores:'Equipe'}, SO_PC = ['canais','radar','financeiro','estoque'];
+const IC = {geral:'M4 13h6V4H4zM14 20h6V4h-6zM4 20h6v-3H4z',plano:'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 4 2 5 4 5M16 6h4c0 4-2 5-4 5M12 14v5M8 20h8',vendedores:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-5 8-5s7 1 8 5',sdrs:'M5 4h4l2 5-3 2c1 3 3 5 6 6l2-3 4 2v4c-8 1-16-8-15-16z',agenda:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',canais:'M4 12h4l3-7 4 14 2-7h3',radar:'M12 4l9 16H3zM12 10v4M12 17v.1',financeiro:'M4 7h16v12H4zM4 11h16M15 15h2',estoque:'M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v3M17 16v3',mais:'M5 12h.1M12 12h.1M19 12h.1'};
+const CURTO = {geral:'Geral',vendedores:'Equipe'}, SO_PC = ['plano','canais','radar','financeiro','estoque'];
 function moldura(){
   const p = pag();
   if(atras<0 && p!=='agenda') atras = 0;
   const [a,b] = limites(atras), cel = matchMedia('(max-width:760px)').matches, al = geral ? geral.radar.length : 0;
   $('tit').textContent = T[p][0];
-  $('per').hidden = !PAGS_PERIODO.includes(p);
-  $('sub').textContent = PAGS_PERIODO.includes(p) ? `${dm(iso(a))} a ${dm(iso(b))}${atras?'':tipo==='mes'?', este mês':', esta semana'}` : p==='mais' ? '' : 'mês atual';
+  const comPeriodo = p==='plano' || PAGS_PERIODO.includes(p);
+  $('per').hidden = !comPeriodo;
+  document.querySelector('.seg').hidden = p==='plano';
+  $('sub').textContent = comPeriodo ? `${dm(iso(a))} a ${dm(iso(b))}${atras?'':tipoAgora()==='mes'?', este mês':', esta semana'}` : p==='mais' ? '' : 'mês atual';
   $('depois').disabled = atras<=(p==='agenda' ? -4 : 0);  // só a agenda olha pra frente
   document.querySelectorAll('[data-tipo]').forEach(x=>x.setAttribute('aria-pressed', x.dataset.tipo===tipo));
   $('nav').innerHTML = Object.keys(T).map(k=>`<a href="#${k}" class="${SO_PC.includes(k)?'pc':k==='mais'?'cel':''}"${k===p||(cel&&k==='mais'&&SO_PC.includes(p))?' aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k==='mais'?4:2}" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${IC[k]}"/></svg><span>${cel&&CURTO[k]||T[k][0]}</span>${k==='radar'&&al?`<span class="n">${al}</span>`:''}</a>`).join('');
@@ -306,7 +329,15 @@ async function marcar(s, data){
     const k = chave(); D = {[k]:D[k]}; await carregar(true);
   }catch(x){ s.disabled = false; s.value = s.dataset.era; $('erro').textContent = 'Não salvei: '+x.message; $('erro').hidden = false; scrollTo(0,0); }
 }
-addEventListener('hashchange', () => { scrollTo(0,0); carregar(); });
+let ultima = pag();
+$('tela').addEventListener('submit', async e => {
+  if(e.target.id!=='lancar') return;
+  e.preventDefault();
+  const b = e.target.querySelector('button'); b.disabled = true; $('erro').hidden = true;
+  try{ await api('/api/plano/falhas?'+new URLSearchParams({vendedor:$('lv').value,tipo:$('lt').value,dia:$('ld').value,obs:$('lo').value}), {method:'POST'}); await carregar(true); }
+  catch(x){ b.disabled = false; $('erro').textContent = 'Não lancei: '+x.message; $('erro').hidden = false; scrollTo(0,0); }
+});
+addEventListener('hashchange', () => { if((pag()==='plano') !== (ultima==='plano')) atras = 0; ultima = pag(); scrollTo(0,0); carregar(); });
 matchMedia('(max-width:760px)').addEventListener('change', moldura);
 
 // ===== tema =====
@@ -323,7 +354,7 @@ $('cores').onclick = e => { const b = e.target.closest('[data-c]'); if(b){ R.dat
 noSistema.addEventListener('change', tema);
 tema(); carregar();
 // a cada 5 min, só com a aba aberta e sem ninguém no meio de uma marcação
-setInterval(() => { if(tok && !document.hidden && !document.activeElement.closest('.vis')) carregar(true); }, 300000);
+setInterval(() => { if(tok && !document.hidden && !document.activeElement.closest('.vis,form')) carregar(true); }, 300000);
 </script>
 </body>
 </html>

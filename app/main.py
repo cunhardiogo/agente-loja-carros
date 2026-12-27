@@ -1,6 +1,7 @@
 import hmac
 import logging
 import os
+import re
 
 from collections import deque
 from datetime import timedelta
@@ -9,7 +10,7 @@ from uuid import UUID
 from fastapi import BackgroundTasks, FastAPI, Header, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from . import (acoes, arquivo, equipe, sdrs_grupo, uso_ia, avaliacoes_grupo, flags, saude, fila, conferencia, recall_grupo, cobranca_dia, cobrancas, confirmacao, consulta, entregas_grupo, fotos_grupo, preparacao_grupo, trello, datas, db, evolution, ingest, leads, leitura, media, meta_ads, planilha, sheets,
+from . import (acoes, arquivo, equipe, sdrs_grupo, uso_ia, avaliacoes_grupo, flags, saude, fila, conferencia, recall_grupo, cobranca_dia, cobrancas, confirmacao, consulta, entregas_grupo, fotos_grupo, preparacao_grupo, trello, datas, db, evolution, ingest, leads, leitura, media, meta_ads, planilha, plano, sheets,
                supervisor, vendas_grupo)
 from .config import settings
 
@@ -832,6 +833,31 @@ def api_resultado_visita(lead_id: UUID, status: str, data: str = "", token: str 
     if not _autorizado(token, authorization):
         return JSONResponse({"erro": "não autorizado"}, status_code=401)
     r = acoes.resultado_visita(str(lead_id), status, data or None)
+    return JSONResponse(r, status_code=400 if r.get("erro") else 200)
+
+
+@app.get("/api/plano")
+def api_plano(mes: str = "", token: str = "", authorization: str = Header(None)):
+    if not _autorizado(token, authorization):
+        return JSONResponse({"erro": "não autorizado"}, status_code=401)
+    if mes and not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", mes):
+        return JSONResponse({"erro": "mês inválido"}, status_code=400)
+    return plano.calcular(mes or None)
+
+
+@app.post("/api/plano/falhas/decidir")
+def api_plano_decidir(chave: str, decisao: str, token: str = "", authorization: str = Header(None)):
+    if not _autorizado(token, authorization):
+        return JSONResponse({"erro": "não autorizado"}, status_code=401)
+    r = plano.decidir(chave, decisao)
+    return JSONResponse(r, status_code=400 if r.get("erro") else 200)
+
+
+@app.post("/api/plano/falhas")
+def api_plano_lancar(vendedor: UUID, tipo: str, dia: str, obs: str = "", token: str = "", authorization: str = Header(None)):
+    if not _autorizado(token, authorization):
+        return JSONResponse({"erro": "não autorizado"}, status_code=401)
+    r = plano.lancar(str(vendedor), tipo, dia, obs)
     return JSONResponse(r, status_code=400 if r.get("erro") else 200)
 
 
