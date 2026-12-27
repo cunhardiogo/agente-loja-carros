@@ -76,10 +76,19 @@ def _marcado(txt: str | None, opcao: str) -> bool:
     return bool(re.search(r"\(\s*x\s*\)\s*" + opcao, _ascii(txt)))
 
 
+def _junta_valor(m: re.Match) -> str:
+    """'Pix:    TED DE R$48.000' é o valor do Pix; 'Over:     ♻ Retorno:' é outro campo na mesma linha."""
+    resto = re.split(r" {3,}|\n", m.string[m.end():], maxsplit=1)[0]
+    a = re.sub(r"^[^a-z0-9]+", "", _ascii(resto))
+    outro = any(re.match(re.escape(r) + r"[^:;]{0,12}[:;]", a) for r, _ in _ROTULOS)
+    return m.group() if outro else m.group(1) + " "
+
+
 def parse_resumo(texto: str) -> dict:
     """Resumo de Venda → campos crus (strings). Campos colados na mesma linha (separados por muitos
     espaços) são separados antes."""
-    corpo = re.sub(r" {3,}", "\n", texto)
+    corpo = re.sub(r"([:;]) {3,}(?=\S)", _junta_valor, texto)
+    corpo = re.sub(r" {3,}", "\n", corpo)
     campos: dict[str, str] = {}
     atual = None
     viu_carro_troca = False

@@ -40,3 +40,11 @@ def test_ficha_editada_sem_a_original_vira_agendamento(monkeypatch):
     assert leads.processar(ed(ficha))["cliente"] == "Teste"
     assert (gravado[0][0], gravado[0][1]["message_id"], gravado[0][1]["autor"]) == ("leads", "original", "sdr@lid")
     assert leads.processar(ed("bom dia")) == {"ignored": "protocolo_sem_lead"} and len(gravado) == 1
+
+
+def test_pix_com_espacos_antes_do_valor():
+    b = " " * 60
+    c = v.parse_resumo(f"Resumo de Venda\n🚘 Modelo: ONIX  LT 1.4{b}📅 Ano: 2015\n 💸 Over:{b}♻ Retorno: \n🏦 Banco:{b}🏦 Financiado: \n"
+                       f"🏦 Pix:    TED DE R$48.000 JA PAGO{b}🚘Carro: \n🚘 Placa:\n✅ Total: R$48.000")
+    assert (c["pix"], c["modelo"], c["ano"]) == ("TED DE R$48.000 JA PAGO", "ONIX  LT 1.4", "2015")
+    assert (c["over"], c["retorno"], c["banco"], c["financiado"], c["troca_carro"]) == ("", "", "", "", "")
