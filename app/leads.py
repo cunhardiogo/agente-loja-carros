@@ -217,8 +217,10 @@ def classificar_resposta(texto: str, ref: date | None = None) -> tuple[str, str 
         return "cancelado", None
     if re.search(r"vendid|vendeu|fechou|fechad|comprou", n) and not _CARRO_SAIU.search(n) and not _NAO_COMPROU.search(n):
         return "vendido", None
-    if re.search(r"nao (veio|vem|vira|compareceu|apareceu)|faltou|no ?show|nao tem previsao", n):
+    if re.search(r"nao (veio|vem|vira|compareceu|apareceu)|faltou|furou|no ?show|nao tem previsao", n):
         return "nao_veio", None
+    if re.search(r"nao (\w+ )?confirm", n):  # "não confirmou" não é confirmação
+        return "retorno", None
     if re.search(r"cancel|desist", n):
         return "cancelado", None
     if "reserv" in n:
@@ -234,8 +236,13 @@ def classificar_resposta(texto: str, ref: date | None = None) -> tuple[str, str 
         d = _proximo_dia(int(m.group(1)), ref)
     if not d and re.search(r"(remarc|reagend|vem|vira)\b.*\bamanha\b|(remarc|reagend)\w*.*\bamanha\b", n):
         d = ref + timedelta(days=1)
+    if not d and (m := re.search(r"(?:remarc|reagend|vem|vira)\w*\b.*\b(segunda|terca|quarta|quinta|sexta|sabado|domingo)\b", n)):
+        dia = ("segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo").index(m.group(1))
+        d = ref + timedelta(days=(dia - ref.weekday() - 1) % 7 + 1)
     if d or re.search(r"remarc|reagend", n):
         return "remarcado", d.isoformat() if d else None
+    if "desmarc" in n:
+        return "cancelado", None
     return "retorno", None
 
 
@@ -245,7 +252,12 @@ def processar(data: dict, historico: bool = False) -> dict:
     msg = data.get("message") or {}
     pm = msg.get("protocolMessage")
     if pm:
-        return _protocolo(pm, historico)
+        # ficha editada cuja original nunca chegou: sem isto o agendamento se perdia
+        r = _protocolo(pm, historico)
+        novo = _texto(pm.get("editedMessage") or {})
+        if r.get("ignored") == "protocolo_sem_lead" and novo and eh_formulario(novo):
+            return _criar_lead(novo, pm["key"]["id"], key.get("participant") or ("eu" if key.get("fromMe") else None), _quando(data), historico)
+        return r
     mid = key.get("id")
     autor = key.get("participant") or ("eu" if key.get("fromMe") else None)
     nome = data.get("pushName") or ""

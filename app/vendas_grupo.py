@@ -27,7 +27,7 @@ STATUS_LABEL = {"aguardando_resumo": "Aguardando resumo", "completa": "Completa"
 OPCIONAIS = {"desconto", "troca_carro", "troca_placa", "troca_valor", "obs"}
 CAMPO_LABEL = {
     "data_venda": "data da venda", "data_entrega": "data da entrega", "vendedor": "vendedor",
-    "modelo": "modelo", "versao": "versão", "ano": "ano", "cor": "cor", "km": "km", "estoque": "estoque",
+    "modelo": "modelo", "ano": "ano", "cor": "cor", "km": "km", "estoque": "estoque",
     "placa": "placa", "tabela": "tabela", "valor_vendido": "valor vendido", "pagamento": "banco/financiado/pix",
     "total": "total", "ipva": "IPVA", "nome": "nome do cliente", "cpf": "CPF", "email": "e-mail",
     "tel": "telefone", "endereco": "endereço", "cep": "CEP", "portal": "portal da venda",
@@ -86,6 +86,9 @@ def parse_resumo(texto: str) -> dict:
     for linha in corpo.splitlines():
         limpa = linha.strip().strip("*")
         a = re.sub(r"^[^a-z0-9]+", "", _ascii(limpa))
+        if m := re.match(r"(.*?data da (?:venda|entrega))\s*(\d.*)", limpa, re.I):  # "Data da entrega24/12/26", sem os dois pontos
+            limpa = f"{m.group(1)}: {m.group(2)}"
+            a = re.sub(r"^[^a-z0-9]+", "", _ascii(limpa))
         rot = next(((r, c) for r, c in _ROTULOS if re.match(re.escape(r) + r"[^:;]{0,12}[:;]", a)), None)
         if rot:
             r, campo = rot
@@ -119,13 +122,14 @@ def falta_retorno_over(v: dict) -> list[str]:
 
 
 def pendencias_venda(v: dict) -> list[str]:
-    """Campos obrigatórios do Resumo de Venda que estão vazios (só desconto e os dados da troca podem faltar)."""
+    """Campos obrigatórios do Resumo de Venda que estão vazios (só desconto e os dados da troca podem faltar;
+    versão não entra: o modelo do manual não tem esse campo)."""
     entrega = _ascii(v.get("data_entrega_texto") or "")
     ok = {
         "data_venda": bool(v.get("data_venda")),
         "data_entrega": bool(v.get("data_entrega_prevista")) or (bool(entrega.strip())
                                                                    and not re.search(r"xx|sem data|//", entrega)),
-        "vendedor": bool(v.get("vendedor_id")), "modelo": bool(v.get("modelo")), "versao": bool(v.get("versao")),
+        "vendedor": bool(v.get("vendedor_id")), "modelo": bool(v.get("modelo")),
         "ano": bool(v.get("ano")), "cor": bool(v.get("cor")), "km": bool(v.get("km")),
         "estoque": v.get("em_estoque") is not None, "placa": bool(v.get("placa")),
         "tabela": v.get("tabela_preco") is not None, "valor_vendido": v.get("valor_venda") is not None,
@@ -175,10 +179,14 @@ def campos_venda(c: dict, ref) -> dict:
 def classificar_aviso(texto: str) -> str | None:
     """'Fastback TTD-9E46 vendido' → 'venda'; 'Pulse Hybrid reservado' → 'reserva'."""
     a = _ascii(texto).strip()
-    if not a or len(a) > 120 or eh_resumo(texto) or "?" in a:
+    if not a or len(a) > 400 or eh_resumo(texto) or "?" in a:
         return None
+    if len(a) > 120:  # aviso com detalhes embaixo ("Suzuki Vitara vendido!" + ano, km, pagamento): vale a 1ª linha
+        a = a.splitlines()[0].strip()
+        if len(a) > 60:
+            return None
     if re.search(r"\b(caiu|cancelad[oa]|desisti[ru]|desistencia|nao vai mais levar)\b", a) or \
-            re.search(r"\b(volta|voltou|voltar)\s+(para|pra|pro|ao)\s+(o\s+)?estoque\b", a):  # "Sandero 12 volta para o estoque"
+            re.search(r"\b(volta|voltou|voltar)\s+(para|pra|pro|ao|a)\s+([oa]\s+)?(estoque|venda)\b", a):  # "Sandero 12 volta para o estoque"
         return "queda"
     if re.search(r"\breservad[oa]s?\b", a) or re.match(r"^reserva\b", a):  # "Reserva c3 2023 automático"
         return "reserva"
